@@ -30,11 +30,10 @@ export async function checkDuelBrowser() {
     await b.evaluate(`window.__errs = []; addEventListener('error', (e) => __errs.push(e.message)); addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason))); true`);
 
     /* ---- The front door ---- */
-    ok(await until(`!!document.querySelector('.cw-play') && /PLAY/.test(document.querySelector('.cw-play').textContent)`), 'the big button does not say PLAY');
-    ok(await b.evaluate(`document.querySelector('.cw-play').getAttribute('href') === '#/duel'`), 'PLAY does not start a duel');
-    ok(await b.evaluate(`document.querySelector('.cw').classList.contains('is-pointing')`), 'a new player is not pointed at PLAY');
-    ok(await b.evaluate(`getComputedStyle(document.querySelector('.cw-play')).pointerEvents !== 'none'`), 'PLAY cannot be tapped during the hello');
-    await tap('.cw-play');
+    // Since 3.24.0 the duel starts from the Muddle in the square (the button at the bottom walks into a house).
+    ok(await until(`document.querySelector('.cw-muddle')?.dataset.mode === 'square' && !document.querySelector('.cw-muddle').hidden`), 'no Muddle waits in the square');
+    ok(await b.evaluate(`document.querySelector('.cw').classList.contains('is-pointing')`), 'a new player is not pointed at the button');
+    await b.evaluate(`document.querySelector('.cw-muddle').click(); true`);
 
     /* ---- The first duel: real words, answered right ---- */
     ok(await until(`!!document.querySelector('.dl .opt')`, 12000), 'the first duel did not open');
@@ -121,8 +120,8 @@ export async function checkDuelBrowser() {
     await b.evaluate(`(async () => { const dbs = await indexedDB.databases(); for (const d of dbs) await new Promise((r) => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => r(); }); localStorage.clear(); sessionStorage.clear(); return true; })()`);
     await b.open(server.url, 3000);
     await b.evaluate(`window.__errs = []; addEventListener('error', (e) => __errs.push(e.message)); addEventListener('unhandledrejection', (e) => __errs.push(String(e.reason))); true`);
-    ok(await until(`!!document.querySelector('.cw-play') && /PLAY/.test(document.querySelector('.cw-play').textContent)`), 'a fresh village did not offer PLAY');
-    await tap('.cw-play');
+    ok(await until(`document.querySelector('.cw-muddle')?.dataset.mode === 'square' && !document.querySelector('.cw-muddle').hidden`), 'a fresh village has no Muddle in the square');
+    await b.evaluate(`document.querySelector('.cw-muddle').click(); true`);
     ok(await until(`!!document.querySelector('.dl .opt:not(:disabled)')`, 12000), 'the duel for the miss did not open');
     // One deliberate miss. A wrong meaning is another word's right one, and the game says whose.
     const missed = (await b.evaluate(`document.querySelector('.q__word').textContent.trim()`)).toLowerCase();

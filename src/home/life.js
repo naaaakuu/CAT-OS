@@ -182,6 +182,9 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
   };
 
   const say = (a, html, ms = 2600, { talk = true, speak = true, soft = false } = {}) => {
+    /* One voice in the valley at a time (owner, 2026-11-30: three bubbles at once read as clutter):
+       whoever was talking stops when someone else starts. A pinned line (the first hello) is left alone. */
+    for (const o of actors) if (o !== a && o.sayUntil && !o.bubble.classList.contains('is-pinned')) o.sayUntil = now;
     a.bubble.innerHTML = html;
     a.bubble.hidden = false;
     a.bubble.classList.remove('is-out');

@@ -4,6 +4,16 @@
 > Versions here are app releases; they map onto the capability milestones in
 > `PROJECT_ROADMAP.md` (0.x releases build toward Roadmap V1.0).
 
+## 3.24.0: A quieter front door (2026-11-30)
+
+The owner opened the app and found it messy: the title card looked machine-made, the house signs and speech bubbles filled the map, and a PLAY button that mixed every subject meant nobody had a reason to walk into a house.
+
+- The title card is the name in the storybook serif on warm dark, a short gilt rule and one line ("A village of words"), then a plain fade. Gone: the gold gradient letters flying out of a blur, the growing wreath, the embers, the glow and the light sweep. 2.1 s instead of 3.2 s.
+- PLAY is gone from the village. The button at the bottom names one house, today's (`pets.play`, or the house a beaten Muddle hid in), and walks into it through the door. That house's sign is lit. The duel starts from the Muddle standing in the square (it always could). The "All 10" bill face and the next-letter teaser left the dock; the bill is still reached from every duel screen.
+- House signs carry the name only (the subject is on the button and in Rooms), smaller and flatter. One friend speaks at a time. No "!" over friends' heads, no bobbing red seal over a sign, no edge chip pointing off screen.
+- A rebuilt room's header is its name and count; the tour line left it (the tour card in the village keeps it).
+- Gates follow: `check-village`, `check-duel-browser`, `check-player-experience` (duel from the Muddle), `check-tour` (no tour line in a room header), `check-contrast` (the walnut button).
+
 ## 3.23.0: What got away (2026-11-19)
 
 Played as a newcomer and as a returning learner at 390x844, picking a tempting wrong answer on purpose. The one thing a duel learns about a learner is what they got wrong, and the game threw it away three times: the note after a missed paragraph was the item's general lesson, not a word about the option picked (pick the "always" summary and it talked about vivid stories); on a win the list of misses was crushed to a 6 px line (`.rs__scroll` children could shrink); and the chase and the next visit knew nothing of it. So a miss is now the thing the Muddle runs off with.

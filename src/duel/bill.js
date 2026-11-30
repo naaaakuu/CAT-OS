@@ -21,7 +21,7 @@ import { sideShows, GLASSHOUSE_HREF, GAUNTLET_HREF } from './sideshows.js';
 /* How much of the paper each one is, where that is worth saying. */
 const WEIGHT = { skimmer: 'Two thirds of the exam' };
 /* How often PLAY deals each one, in words a person would use. */
-const often = (b) => { const every = 1 / shareOf(b); return `PLAY: 1 duel in ${every <= 4 ? 3 : every <= 12 ? 10 : 20}`; };
+const often = (b) => { const every = 1 / shareOf(b); return `Comes up 1 duel in ${every <= 4 ? 3 : every <= 12 ? 10 : 20}`; };
 
 const ribbonSVG = (on) => `<svg viewBox="0 0 16 22" width="13" height="18" aria-hidden="true"><path d="M3 10v11l5-3.4 5 3.4V10" fill="${on ? '#c9553f' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="7" r="5.6" fill="${on ? '#f4c443' : 'none'}" stroke="currentColor" stroke-width="1.6"/></svg>`;
 
@@ -91,7 +91,7 @@ export async function renderBill(outlet, { storage }) {
         <h1 tabindex="-1">Tonight's Bill</h1>
         <a class="bl__road" href="#/road" aria-label="The Laurel Road: stop ${lad.arena.n}, ${lad.laurels} laurels">${laurelSVG(20)}<b>${lad.laurels}</b></a>
       </header>
-      <p class="bl__lead">Ten Muddles. Each one is a part of the exam, and PLAY deals them the way the exam does: most of all, reading.</p>
+      <p class="bl__lead">Ten Muddles. Each one is a part of the exam, and the square deals them the way the exam does: most of all, reading.</p>
       <div class="bl__form">
         <div><b>${dunked}<small>/${BOUTS.length}</small></b><span>Muddles dunked</span></div>
         <div><b>${ribbons}<small>/${BOUTS.length * RIBBONS.length}</small></b><span>Ribbons</span></div>

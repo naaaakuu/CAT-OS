@@ -95,12 +95,12 @@ const PAIRS = (t) => [
 /* The village's big Play button is a literal fill in
    home.css, so its label is read from the rule itself. */
 const VILLAGE_PAIRS = (css) => {
-  // The big Play button: a literal gold gradient, measured at its darker end.
+  // The button into today's house (3.24.0): a flat walnut fill.
   const inkOf = (re) => css.match(re)?.[1].match(/(?:^|;|\s)color\s*:\s*(#[0-9a-fA-F]{6})/)?.[1] ?? null;
-  const gold = css.match(/\.cw-play\s*\{[^}]*linear-gradient\([^)]*?(#[0-9a-fA-F]{6})\s*100%\)/)?.[1] ?? null;
+  const fill = css.match(/\.cw-play\s*\{[^}]*background\s*:\s*(#[0-9a-fA-F]{6})/)?.[1] ?? null;
   return [
-    ['the Play button label on gold', inkOf(/\.cw-play\s*\{([^}]*)\}/), gold, 4.5],
-    ['the Play button detail on gold', inkOf(/\.cw-play small\s*\{([^}]*)\}/), gold, 4.5],
+    ['the house button name on walnut', inkOf(/\.cw-play\s*\{([^}]*)\}/), fill, 4.5],
+    ['the house button line on walnut', inkOf(/\.cw-play small\s*\{([^}]*)\}/), fill, 4.5],
   ];
 };
 

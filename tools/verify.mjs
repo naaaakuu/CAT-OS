@@ -2539,7 +2539,7 @@ console.log('\n32. The houses and the duel (tools/check-duel.mjs, check-rooms.mj
   const { checkDuelBrowser } = await mod('tools/check-duel-browser.mjs');
   const d = await checkDuelBrowser();
   if (d.skipped) console.log('  -- SKIPPED: no Chrome. The first duel was not played.');
-  else { for (const p of d.problems) bad('First minute: ' + p); if (!d.problems.length) ok(`${d.cases} first-minute checks: PLAY, a real duel, the letter, the Book, the Road, forfeits, small phones`); }
+  else { for (const p of d.problems) bad('First minute: ' + p); if (!d.problems.length) ok(`${d.cases} first-minute checks: the Muddle in the square, a real duel, the letter, the Book, the Road, forfeits, small phones`); }
 }
 
 console.log('\n33. Matcha’s recall loop and proportional plant growth (tools/check-greenhouse.mjs)');

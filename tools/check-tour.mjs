@@ -1,7 +1,7 @@
 /**
  * check-tour.mjs — the valley tour, in a real browser, as a learner meets it.
  *
- *   - a new learner sees 0 of 8 homes and a seal over the library's plate
+ *   - a new learner sees 0 of 8 homes and the library named next
  *   - walking into a home and back (a real tap, a deep link) seals nothing
  *   - three real plays in Ginger's railway seal it: the top bar, the plate, the card and the room agree
  *   - the same plays made inside a duel's time seal nothing
@@ -26,7 +26,8 @@ const put = (store, recs) => ev(`(async () => { const s = await import('/src/cor
 const iso = (minAgo) => new Date(Date.now() - minAgo * 60e3).toISOString();
 const play = (module, item, minAgo, extra = {}) => ({ id: `tour-${module}-${item}-${minAgo}`, module, passage_id: item, item_ids: [item], started_at: iso(minAgo + 1), finished_at: iso(minAgo), duration_ms: 6e4, score: { correct: 1, total: 1, accuracy: 1 }, answers: [{ question_id: item, item_id: item, is_correct: true, time_ms: 30000 }], ...extra });
 const chip = () => ev(`document.querySelector('.cw-chip--tour')?.textContent.replace(/\\s+/g, '')`);
-const nextPlate = () => ev(`document.querySelector('.cw-plate.is-next')?.dataset.spot ?? null`);
+/* The next home on the tour, as the tour chip names it (since 3.24.0 a lit plate is today's house, the button's, not the tour's next). */
+const nextPlate = () => ev(`(document.querySelector('.cw-chip--tour')?.getAttribute('aria-label').match(/Next: (\\w+)/)?.[1] ?? '').toLowerCase() || null`);
 const village = async () => { await ev(`location.hash = '#/settings'`); await sleep(500); await ev(`location.hash = '#/world'`); ok(await waitFor(`!!document.querySelector('.cw-chip--tour b')`), 'the village did not come back'); };
 
 try {
@@ -42,8 +43,9 @@ try {
   const p = await ev(`(() => { const r = document.querySelector('.cw-spot[data-spot="ginger"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await browser.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1 });
   await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1 });
-  ok(await waitFor(`location.hash.startsWith('#/world/place/loom') && !!document.querySelector('.rm__title .tour-seal')`), 'tapping the railway did not walk into the room, or the room has no tour line');
-  ok(/0 of 3 played/.test(await ev(`document.querySelector('.rm__title .tour-seal').textContent`)), 'the railway should say its seal is 0 of 3 played');
+  ok(await waitFor(`location.hash.startsWith('#/world/place/loom') && !!document.querySelector('.rm__title')`), 'tapping the railway did not walk into the room');
+  // Since 3.24.0 a room's header is its name and count only: the tour's progress lives on the village's tour card.
+  ok(await ev(`!document.querySelector('.rm__title .tour-seal')`), 'the room header carries the tour line again');
   await ev(`location.hash = '#/world/place/bench'`);
   await sleep(1500);
   await village();
@@ -56,8 +58,6 @@ try {
   await ev(`document.querySelector('[data-open="tour"]').click()`);
   ok(await waitFor(`document.querySelectorAll('.cw-tour > li.is-sealed').length === 1 && /Ginger/.test(document.querySelector('.cw-tour > li.is-sealed').textContent) && document.querySelectorAll('.cw-tour > li').length === 8`), 'the tour card should list eight homes with the railway sealed');
   await ev(`document.querySelector('.cw-card [data-close]').click()`);
-  await ev(`location.hash = '#/world/place/loom'`);
-  ok(await waitFor(`/Sealed on tour 1/.test(document.querySelector('.rm__title .tour-seal')?.textContent ?? '')`), 'the railway room should say it is sealed');
 
   // The same plays inside a duel's time seal nothing.
   const t0 = Date.now() - 60 * 60e3; // an hour ago, clear of every real play seeded below

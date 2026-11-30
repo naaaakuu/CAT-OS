@@ -53,9 +53,11 @@ The game is simple; the learning is not.
 
 ## The game in ten seconds
 
-**Tap PLAY → a 90-second tug of war → the Muddle goes in the pond → a letter drops → the card inside is the most interesting thing you will read today → tap PLAY.**
+**Tap the Muddle in the square → a 90-second tug of war → the Muddle goes in the pond → a letter drops → the card inside is the most interesting thing you will read today.**
 
-**Then the Muddle runs.** A beaten Muddle bolts out of the square and hides in the house that cures its habit: the Scrambler in Ginger's railway, Sir Waffle in Mochi's pantry, the Skimmer in Chai's library, Smudge in Matcha's glasshouse. PLAY turns red and says CHASE, the Muddle peeks out beside that house's door, and one real round inside catches it for 12 laurels. Then PLAY is a duel again. So the game takes turns by itself: a duel in the square, then a house, then a duel (owner, 2026-11-12: "no one will ever go inside a particular house" while PLAY was the only button). Lose and nobody runs: it is a rematch. Start another duel instead and the Muddle simply gets away, with nothing taken.
+**The houses are the game's other half, and the front door points at them.** Since 3.24.0 there is no PLAY button mixing every subject (owner, 2026-11-30: "no one will visit any home when you have a play option there"). The one button at the bottom names a single house, today's ("Today · Reading / The Library"), and walks you into it; that house's sign is lit on the map. The duel lives where the Muddle is: in the square, by its playbill.
+
+**Then the Muddle runs.** A beaten Muddle bolts out of the square and hides in the house that cures its habit: the Scrambler in Ginger's railway, Sir Waffle in Mochi's pantry, the Skimmer in Chai's library, Smudge in Matcha's glasshouse. The button at the bottom turns red and names that house ("Catch Smudge in / The Glasshouse"), the Muddle peeks out beside its door, and one real round inside catches it for 12 laurels. Then the next Muddle waits in the square. So the game takes turns by itself: a duel in the square, then a house, then a duel (owner, 2026-11-12: "no one will ever go inside a particular house" while PLAY was the only button). Lose and nobody runs: it is a rematch. Start another duel instead and the Muddle simply gets away, with nothing taken.
 
 **And it does not leave empty-handed.** A beaten Muddle takes what you got wrong in that duel with it: "It took one of yours: fragile". The win screen names it and opens to say why, the banner inside the house says the Muddle is holding it, the village reminds you when you come back another day ("Smudge still has one of yours: fragile"), and the catch gives it back. So the chase is after something of your own, and a win never hides the one thing worth learning from it. A duel with nothing missed says so: a clean sheet.
 
@@ -135,7 +137,7 @@ to permanent chapters and keepsakes; taking a break does not remove them.
 
 ## The first minutes
 
-The village opens at the campfire. Toffee says one line ("The Muddles are eating our words. Quick, grab the rope!") and the big button glows. One tap and you are in a duel with Smudge: seven everyday words, three clear choices each, and a win you cannot really lose. The Muddle goes in the pond, the laurel bar jumps past halfway, a gold-sealed letter drops, and the first card inside is one of the best in the Book. Then PLAY again. The other friends are met where they live, one stop at a time, instead of in a slideshow.
+The village opens at the campfire. Toffee says one line ("The Muddles are eating our words. Every house is a room to play in. Start with today's, down below.") and the button into today's house glows. Smudge waits in the square; one tap on it and you are in a duel: seven everyday words, three clear choices each, and a win you cannot really lose. The Muddle goes in the pond, the laurel bar jumps past halfway, a gold-sealed letter drops, and the first card inside is one of the best in the Book. Then PLAY again. The other friends are met where they live, one stop at a time, instead of in a slideshow.
 
 ## The village
 
@@ -182,8 +184,9 @@ next one at the library. Duels never count toward it.
 - the top bar: Toffee's fire, your stop and laurels (a tap opens the Laurel
   Road), and the settings gear (sound, your village's name, progress, records);
 - the bottom: Rooms (every house, plus today's three, the Journal and the
-  village level), the big PLAY button, and the Book. A waiting letter, or the
-  teaser for your next one, floats above the button.
+  village level), one button naming today's house (it walks you in), and the
+  Book. A waiting letter floats above the button. House signs carry the name
+  only; one friend speaks at a time; no "!" floats over heads.
 
 **The friends live there.** Each one walks the painted paths on its own two
 feet with its own gait (Chai waddles, Mochi plods, Ginger trots, Sesame

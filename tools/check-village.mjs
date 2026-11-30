@@ -80,7 +80,10 @@ try {
   ok(await ev(`!!document.querySelector('.cw h1')`), 'the village needs a heading');
   ok(await ev(`['.cw-chip--fire', '.cw-chip--level', '[data-open="friends"]', '[data-open="cottage"]', '.cw-play'].every((s) => document.querySelector(s))`), 'the top bar or the big button is missing');
   ok(await ev(`!document.querySelector('[data-open="satchel"], .cw-location, .cw-welcome, .vhud, .cw-envelope')`), 'old home chrome is back on the map');
-  ok(await ev(`document.querySelector('.cw-play').getAttribute('href') === '#/duel'`), 'the big button does not start a duel');
+  // Since 3.24.0 the button names one house and walks into it; the duel starts from the Muddle in the square.
+  ok(await ev(`(() => { const b = document.querySelector('.cw-play'); return b.getAttribute('href').startsWith('#/world/place/') && !!b.dataset.home && !/PLAY/.test(b.textContent); })()`), 'the button at the bottom does not name a house to walk into');
+  ok(await ev(`document.querySelector('.cw-muddle')?.dataset.mode === 'square'`), 'no Muddle waits in the square for a duel');
+  ok(await ev(`!document.querySelector('.cw-plate small') && !document.querySelector('.cw-vs, .cw-tease')`), 'the house signs or the dock are cluttered again');
   ok(await ev(`document.querySelector('.pet[data-pet="ginger"]').dataset.word === 'new' && document.querySelector('.pet[data-pet="chai"]').dataset.word !== 'new'`), 'pet moods do not follow the records');
 
   // The valley is assembled from separate pieces (src/home/scenery.js): eight baked house bodies cut at their ground lines, each with its parts canvas, bridges and oaks.
@@ -159,9 +162,9 @@ try {
   ok(await ev(`(() => { const sq = document.querySelector('.cw-square'), f = document.querySelector('.cw-piece[data-piece="fountain"]'); return !!sq && getComputedStyle(sq).zIndex === 'auto' && !!f && Number(f.style.zIndex) > 800 && document.querySelectorAll('.cw-piece').length >= 9; })()`), 'the village square, its fountain and its pieces are not in the scene');
   ok(await ev(`(() => { const m = document.querySelector('.cw-muddle'); return !!m && !m.hidden && m.dataset.mode === 'square' && !!m.querySelector('.pet-sprite'); })()`), "tonight's Muddle is not waiting in the square");
 
-  // Every house says its name and subject on a sign that is always up, and no sign carries a face (owner, 2026-11-12).
+  // Every house says its name on a sign that is always up, and no sign carries a face (owner, 2026-11-12). Since 3.24.0 the sign is the name only; the subject is in the house's own label.
   ok(await ev(`(() => { const p = [...document.querySelectorAll('.cw-plates .cw-plate')]; return p.length === 8 && p.every((e) => getComputedStyle(e).opacity === '1' && e.getBoundingClientRect().width > 60 && e.textContent.trim().length > 4 && !e.querySelector('.pet-portrait, .pet-sprite')); })()`), 'every house needs a visible name sign, with no portrait on it');
-  ok(await ev(`['Reading', 'Para Jumbles', 'Summaries', 'Odd One Out', 'Placement', 'Completion', 'Vocabulary'].every((t) => [...document.querySelectorAll('.cw-plate')].some((p) => p.textContent.includes(t)))`), 'a VARC subject has no house');
+  ok(await ev(`['Reading', 'Para Jumbles', 'Summary', 'Odd One Out', 'Placement', 'Completion', 'Vocabulary'].every((t) => [...document.querySelectorAll('.cw-spot')].some((p) => (p.getAttribute('aria-label') ?? '').includes(t)))`), 'a VARC subject has no house');
 
   // Pets choose at random, and every one may idle for a while: wait for any of them to move, up to twenty seconds.
   const p0 = JSON.parse(await positions());
@@ -268,11 +271,11 @@ try {
   }
   ok(await ev(`document.querySelectorAll('.cw-scene .cw-house[data-ready]').length === 8`), 'the houses did not bake with reduced motion on');
 
-  // The first visit: one line from Toffee, and PLAY is ready at once.
+  // The first visit: one line from Toffee, and the button into today's house is ready at once.
   await ev(`(async () => { const s = await import('/src/core/storage/indexeddb-adapter.js'); const st = new s.IndexedDBAdapter(); await st.init(); await st.delete('settings', 'valley'); await st.put('settings', { id: 'motion', value: 'full' }); return 1; })()`);
   await browser.open(`${server.url}#/world`, 1500);
-  ok(await waitFor(`document.querySelector('.cw')?.classList.contains('is-pointing')`), 'a first visit should point at PLAY');
-  ok(await ev(`document.querySelector('.cw-play').getAttribute('href') === '#/duel' && getComputedStyle(document.querySelector('.cw-play')).pointerEvents !== 'none' && Number(getComputedStyle(document.querySelector('.cw-dock')).opacity) > 0.9`), 'PLAY is not ready on a first visit');
+  ok(await waitFor(`document.querySelector('.cw')?.classList.contains('is-pointing')`), 'a first visit should point at the button');
+  ok(await ev(`!!document.querySelector('.cw-play').dataset.home && getComputedStyle(document.querySelector('.cw-play')).pointerEvents !== 'none' && Number(getComputedStyle(document.querySelector('.cw-dock')).opacity) > 0.9`), 'the button is not ready on a first visit');
 
   // A wide screen: the card sits on the right, clear of the map's centre.
   await browser.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });

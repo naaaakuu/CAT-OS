@@ -7,9 +7,9 @@
  *            settings (sound, name, progress)
  *   THE MAP  the painting, alive: friends walking, doing chores, waving.
  *            A "!" floats over each of today's three friends.
- *   BOTTOM   Rooms · ONE big button, PLAY · the Book. One tap and you are
- *            pulling a rope against a Muddle; every answer still grows the
- *            village. A waiting letter floats above the button.
+ *   BOTTOM   Rooms · one button that names today's house and walks you
+ *            into it · the Book. The duel is in the square, where the Muddle
+ *            stands. A waiting letter floats above the button.
  *
  * The camera transforms a layered 1086×1448 valley (src/home/landscape.js),
  * so every coordinate below is a world pixel (src/pets/paths.js), whatever
@@ -29,8 +29,8 @@ import { PETS, PET_BY_ID, HOUSES, lineFor, petForPlace, stageTitle, stageGift, a
 import { MAP, HOMES, PLACES, SIGNS, NODES, LAMPS, WINDOWS, nearestNode, route } from '../pets/paths.js';
 import { petRig, petPortrait, petGear, petRing, petFigure, FRAME } from '../pets/sprite.js';
 import { ROOM_OF } from '../pets/next.js';
-import { duelsIn, nextBout, troublemakerOf, boutOf } from '../duel/model.js';
-import { pendingLetters, ownedCards, teaseCard } from '../duel/letters.js';
+import { duelsIn, nextBout, boutOf } from '../duel/model.js';
+import { pendingLetters } from '../duel/letters.js';
 import { laurelSVG } from '../duel/art.js';
 import { createLife, petSize } from './life.js';
 import { TERRAIN, CELLS, ART_FILES } from './landscape.js';
@@ -117,10 +117,8 @@ export async function renderVillageHome(outlet, ctx) {
       </header>
       <div class="cw-dock">
         <a class="cw-letter" href="#/letters" hidden></a>
-        <a class="cw-tease" href="#/duel" hidden></a>
         <button class="cw-side cw-side--l" data-open="friends" aria-label="The rooms: every house and subject">${subjectsSVG}<span>Rooms</span></button>
-        <a class="cw-play" data-play href="#/duel"></a>
-        <a class="cw-vs" href="#/bill" hidden></a>
+        <a class="cw-play" data-play href="#/library"></a>
         <a class="cw-side cw-side--r" href="#/book" aria-label="The Book of Curiosities: the cards you have collected">${bookSVG}<span>Book</span></a>
       </div>
       <button class="cw-edge" hidden></button>
@@ -320,7 +318,8 @@ export async function renderVillageHome(outlet, ctx) {
   const edge = root.querySelector('.cw-edge');
   let edgeFor = null;
   const placeEdge = () => {
-    const id = openKind || root.classList.contains('is-intro') ? null : pets.play;
+    /* Off since 3.24.0: the button at the bottom already names today's house, and a second pointer was clutter. */
+    const id = null;
     const at = id && life.positionOf(id), s = scale();
     const sx = at ? vw / 2 + (at.x - cam.x) * s : 0, sy = at ? vh / 2 + (at.y - cam.y) * s : 0;
     const off = !!at && (sx < 16 || sx > vw - 16 || sy < 70 || sy > vh - 150);
@@ -395,53 +394,37 @@ export async function renderVillageHome(outlet, ctx) {
     lv.innerHTML = `<span class="cw-lv"><small>Stop</small><b>${lad.arena.n}</b></span><span class="cw-lvbar" aria-hidden="true"><i style="width:${Math.round(lad.pct * 100)}%"></i></span><span class="cw-laurels">${laurelSVG(21)}<b>${lad.laurels}</b></span>`;
     lv.setAttribute('aria-label', `Stop ${lad.arena.n} on the Laurel Road, ${lad.arena.name}. ${lad.laurels} laurels${lad.next ? `; ${lad.toNext} more to reach ${lad.next.name}` : ''}. Open the Laurel Road.`);
     const playEl = root.querySelector('.cw-play');
-    playEl.setAttribute('href', '#/duel');
     const allDuels = duelsIn(learning);
     const up = nextBout(allDuels, Date.now());
-    const trouble = troublemakerOf(allDuels, Date.now());
-    const double = !!trouble?.open && trouble.bout.id === up.id;
-    /* The game takes turns: a Muddle you beat runs into a house (src/duel/chase.js), and the big button
-       follows it in. Catch it with one real round there, and PLAY is a duel again. */
+    /* The button at the bottom is a door, not a mixed bag (owner, 2026-11-30: "no one will visit any home
+       when you have a play option there"). It names one house, today's, and walks you into it. The duel
+       lives where the Muddle is: in the square, by its playbill. A Muddle you beat runs into a house
+       (src/duel/chase.js), and then the button names that house instead. */
     chase = openChase(world.records);
+    const goId = chase?.home ?? (ROOM_OF.has(pets.play) ? pets.play : T.picks.find((id) => ROOM_OF.has(id)) ?? 'chai');
     playEl.classList.toggle('is-chase', !!chase);
+    playEl.dataset.home = goId;
+    playEl.setAttribute('href', ROOM_OF.get(goId));
+    const subject = SIGN_SUBJECT[goId];
     if (chase) {
-      playEl.dataset.chase = chase.home;
-      playEl.setAttribute('href', ROOM_OF.get(chase.home) ?? '#/duel');
       const took = lootOf(chase.duel, chase.home);
-      playEl.innerHTML = `<i class="cw-play__x2">+${CHASE_LAURELS} laurels</i><b>CHASE</b><small>${escapeHTML(chase.bout.name)} · ${escapeHTML(HOUSE_NAME[chase.home].replace(/^The /, ''))}</small>`;
+      playEl.innerHTML = `<small>Catch ${escapeHTML(chase.bout.name)} in</small><b>${escapeHTML(HOUSE_NAME[goId])}</b>`;
       playEl.setAttribute('aria-label', `Chase ${chase.bout.name} into ${homeName(chase.home)}.${took.length ? ` It took ${lootCount(took.length)}: ${lootShort(took[0])}.` : ''} One round in there catches it, for ${CHASE_LAURELS} laurels.`);
     } else {
-      delete playEl.dataset.chase;
-      /* The double is a tag on the corner: in the line under PLAY it pushed the Muddle's name off the button. */
-      playEl.innerHTML = `${double ? '<i class="cw-play__x2">2× laurels</i>' : ''}<b>PLAY</b><small>vs ${escapeHTML(up.name)}</small>`;
-      playEl.setAttribute('aria-label', `Play a duel against ${up.name}: ${up.skill}.${double ? ' Today\'s troublemaker, for double laurels.' : ''}`);
+      playEl.innerHTML = `<small>Today · ${escapeHTML(subject)}</small><b>${escapeHTML(HOUSE_NAME[goId])}</b>`;
+      playEl.setAttribute('aria-label', `Today: go into ${HOUSE_NAME[goId]}, ${subject}.`);
     }
-    for (const el of root.querySelectorAll('.cw-plate')) el.classList.toggle('is-chase', el.dataset.spot === chase?.home);
+    for (const el of root.querySelectorAll('.cw-plate')) {
+      el.classList.toggle('is-chase', el.dataset.spot === chase?.home);
+      el.classList.toggle('is-next', el.dataset.spot === goId);
+    }
     showMuddle(chase ? { id: chase.bout.id, home: chase.home } : { id: up.id, home: null });
     postBill(up.id);
-    /* Who is next, as a face on the corner of PLAY. Tapping the face opens the
-       bill, where every Muddle (every part of the exam) can be challenged. */
-    const vsEl = root.querySelector('.cw-vs');
-    vsEl.hidden = !lad.duels;
-    if (lad.duels) {
-      vsEl.innerHTML = `<span class="cw-vs__face" style="background-image:url(./assets/art/muddle-${up.id}.webp)"></span><i>All 10</i>`;
-      vsEl.setAttribute('aria-label', `Tonight's bill: choose which Muddle to play. Next is ${up.name}.`);
-    }
     const waiting = pendingLetters(learning, Date.now(), world.records?.sessions ?? []).length;
     const letterEl = root.querySelector('.cw-letter');
     letterEl.hidden = !waiting;
     letterEl.innerHTML = waiting ? `${ENVELOPE_SVG}<b>${waiting}</b>` : '';
     letterEl.setAttribute('aria-label', `${waiting} ${waiting === 1 ? 'letter is' : 'letters are'} waiting to be opened`);
-    /* An open question, planted on the home screen: the first line of what the
-       next letter holds. It only ever names a card that letter will really open with. */
-    const teaseEl = root.querySelector('.cw-tease');
-    if (waiting || !lad.duels) teaseEl.hidden = true;
-    else import('../duel/content.js').then(({ loadCurios }) => loadCurios()).then(({ cards }) => {
-      const card = teaseCard(cards, ownedCards(learning));
-      if (disposed || !card) { teaseEl.hidden = true; return; }
-      teaseEl.innerHTML = `<small>Your next letter opens with</small>${escapeHTML(card.hook)}`;
-      teaseEl.hidden = false;
-    }, () => { teaseEl.hidden = true; });
     root.querySelector('.cw-treasures').innerHTML = decorLayer(pets);
     for (const p of PETS) {
       const pp = pets.pets.find((x) => x.id === p.id);
@@ -449,22 +432,21 @@ export async function renderVillageHome(outlet, ctx) {
       el.dataset.word = pp.word;
       el.setAttribute('aria-label', `${p.name}, ${MOOD_LABEL[pp.word]}. ${p.subject}. ${ageOf(pp.stage).name}, stage ${pp.stage} of 10${pp.stage ? `, ${stageTitle(p.id, pp.stage)}` : ''}.${pp.pick && !pp.helpedToday ? ' Needs your help today.' : ''} ${p.id === 'chai' ? 'Go into his library.' : p.id === 'matcha' ? 'Go into the glasshouse.' : `Open ${p.name}'s card.`}`);
     }
-    life.setMarks(T.picks.filter((pid, i) => !T.done[i]));
-    /* The valley tour (src/pets/seals.js): how many homes are sealed, and a glow on the next home's plate. */
+    /* No "!" over friends' heads: one house is marked (its sign), the one the button names. */
+    life.setMarks([]);
+    /* The valley tour (src/pets/seals.js): how many homes are sealed. */
     const tour = deriveSeals(world.records), tourEl = root.querySelector('.cw-chip--tour'), nextHome = tour.homes.find((h) => h.id === tour.next);
     tourEl.innerHTML = `${SEAL_SVG}<b>${tour.sealed}</b><small>/${tour.total}</small>`;
     tourEl.setAttribute('aria-label', `The valley tour: ${tour.sealed} of ${tour.total} homes sealed${nextHome ? `. Next: ${nextHome.home}` : ''}. Open the tour.`);
-    for (const el of root.querySelectorAll('.cw-plate')) el.classList.toggle('is-next', el.dataset.spot === tour.next);
     root.style.setProperty('--harmony', pets.harmony.toFixed(2));
   };
   hud();
   // Coming back to the village is when the plan changes: in the app, rewrite what the phone will show.
   if (window.CatOSAndroid) import('../shell/reminders.js').then((m) => m.syncReminders(storage)).catch(() => { /* no reminders */ });
   root.querySelector('.cw-play').addEventListener('click', (e) => {
-    const home = e.currentTarget.dataset.chase;
-    // CHASE walks into the house the Muddle ran into, the same way a tap on the house does.
-    if (home && ROOM_OF.has(home)) { e.preventDefault(); enterRoom(home, e.currentTarget); return; }
-    unlock(); play('open');
+    // The button walks into its house the same way a tap on the house does.
+    const home = e.currentTarget.dataset.home;
+    if (home && ROOM_OF.has(home)) { e.preventDefault(); root.classList.remove('is-pointing'); enterRoom(home, e.currentTarget); }
   });
   root.querySelector('.cw-chip--level').addEventListener('click', () => { unlock(); location.hash = '#/road'; });
 
@@ -758,7 +740,7 @@ export async function renderVillageHome(outlet, ctx) {
     whenQuiet(() => {
       reveal({ x: houseX(c.home), y: cam.y });
       later(() => { houses.burst(c.home); play('grow'); }, reduced ? 0 : 600);
-      celebrate(`<p class="cw-party__eyebrow">Caught in ${escapeHTML(homeName(c.home))}</p><span class="cw-party__pet">${muddleFigure(c.bout.id, 116, 4)}</span><h2 id="cw-party-h">You caught ${escapeHTML(c.bout.name)}!</h2><p class="cw-party__new">${laurelSVG(20)} <b>+${CHASE_LAURELS} laurels</b> on the Laurel Road</p>${lootSaid(c.duel, c.home) ? `<p class="cw-party__back">It dropped ${lootSaid(c.duel, c.home)}. Yours again.</p>` : ''}<p>Another Muddle is waiting in the square. Press PLAY.</p>`, 'levelup');
+      celebrate(`<p class="cw-party__eyebrow">Caught in ${escapeHTML(homeName(c.home))}</p><span class="cw-party__pet">${muddleFigure(c.bout.id, 116, 4)}</span><h2 id="cw-party-h">You caught ${escapeHTML(c.bout.name)}!</h2><p class="cw-party__new">${laurelSVG(20)} <b>+${CHASE_LAURELS} laurels</b> on the Laurel Road</p>${lootSaid(c.duel, c.home) ? `<p class="cw-party__back">It dropped ${lootSaid(c.duel, c.home)}. Yours again.</p>` : ''}<p>Another Muddle is waiting in the square.</p>`, 'levelup');
       announce(`You caught ${c.bout.name}: ${CHASE_LAURELS} laurels.`);
     });
   }
@@ -969,7 +951,7 @@ const SIGN_SUBJECT = Object.freeze({ chai: 'Reading', matcha: 'Vocabulary', ging
 function platesHTML() {
   return HOUSES.map((h) => {
     const at = SIGNS[h.spot];
-    return `<span class="cw-plate" data-spot="${h.spot}" style="left:${at.x.toFixed(1)}px;top:${at.y.toFixed(1)}px"><b>${escapeHTML(HOUSE_NAME[h.spot])}</b><small>${escapeHTML(SIGN_SUBJECT[h.spot])}</small></span>`;
+    return `<span class="cw-plate" data-spot="${h.spot}" style="left:${at.x.toFixed(1)}px;top:${at.y.toFixed(1)}px"><b>${escapeHTML(HOUSE_NAME[h.spot])}</b></span>`;
   }).join('');
 }
 
@@ -1017,7 +999,7 @@ function flameSVG(tier) {
   return `<svg class="cw-flame__svg cw-flame--${tier}" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 22) scale(${s}) translate(-12 -22)"><path d="M12 2.6c2.4 3.3 6.2 6.2 6.2 11a6.2 6.2 0 0 1-12.4 0c0-2.7 1.3-4.5 2.7-6 .2 1.6.9 2.9 2.1 3.5-.5-3.1.3-6 1.4-8.5z" fill="#F2A23C" stroke="#7a4a1e" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 11.4c1.3 1.6 2.6 2.7 2.6 4.6a2.6 2.6 0 0 1-5.2 0c0-1.5.9-2.9 2.6-4.6z" fill="#FFD978"/></g></svg>`;
 }
 const giftSVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="13" width="24" height="15" rx="2.5" fill="#D9603A" stroke="#5a2e1a" stroke-width="1.5"/><rect x="2.5" y="9" width="27" height="6" rx="2" fill="#E9A23B" stroke="#5a2e1a" stroke-width="1.5"/><path d="M16 9v19" stroke="#F6EEDB" stroke-width="3"/><path d="M16 9c-3-6-9-5-8-1 1 3 8 1 8 1zm0 0c3-6 9-5 8-1-1 3-8 1-8 1z" fill="#F4C443" stroke="#5a2e1a" stroke-width="1.3" stroke-linejoin="round"/></svg>';
-const FIRST_HELLO = 'You came! The Muddles are eating our words. Quick, grab the rope!';
+const FIRST_HELLO = 'You came! The Muddles are eating our words. Every house is a room to play in. Start with today\'s, down below.';
 const SEAL_SVG = '<svg class="cw-seal" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c1.2 0 1.7 1.1 2.8 1.3 1.1.2 2.1-.5 3 .2.9.7.6 1.9 1.2 2.8.6.9 1.8 1.2 2 2.3.2 1.1-.8 1.8-.8 2.9s1 1.8.8 2.9c-.2 1.1-1.4 1.4-2 2.3-.6.9-.3 2.1-1.2 2.8-.9.7-1.9 0-3 .2-1.1.2-1.6 1.3-2.8 1.3s-1.7-1.1-2.8-1.3c-1.1-.2-2.1.5-3-.2-.9-.7-.6-1.9-1.2-2.8-.6-.9-1.8-1.2-2-2.3-.2-1.1.8-1.8.8-2.9s-1-1.8-.8-2.9c.2-1.1 1.4-1.4 2-2.3.6-.9.3-2.1 1.2-2.8.9-.7 1.9 0 3-.2C10.3 3.5 10.8 2.4 12 2.4z" fill="#C2412F" stroke="#6E1F16" stroke-width="1.1"/><circle cx="12" cy="12" r="5.2" fill="none" stroke="#F2B7A6" stroke-width="1.2" opacity=".8"/><path d="M9.4 12.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FBE3D6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const bookSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6.2C10 4.8 7.2 4.4 4 5v13.5c3.2-.6 6-.2 8 1.2 2-1.4 4.8-1.8 8-1.2V5c-3.2-.6-6-.2-8 1.2z"/><path d="M12 6.2v13.5"/></g></svg>';
 const ENVELOPE_SVG = '<svg viewBox="0 0 48 36" width="44" height="33" aria-hidden="true"><rect x="2" y="3" width="44" height="30" rx="4" fill="#FBEBC6" stroke="#3b2a1c" stroke-width="2.2"/><path d="M3 5l21 16L45 5" fill="#F2DCA8" stroke="#3b2a1c" stroke-width="2.2" stroke-linejoin="round"/><circle cx="24" cy="21" r="5.2" fill="#C2513A" stroke="#3b2a1c" stroke-width="1.8"/></svg>';
