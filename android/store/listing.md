@@ -4,48 +4,56 @@ Positioning (owner, 2026-10-09): an **advanced English game** for anyone, worldw
 
 **App name** (30): CAT OS: Advanced English
 
-**Short description** (80): Advanced English as a game: read deeper, reason sharper, and grow a village.
+**Short description** (80): Play your way to advanced English: word battles, rich reading, a living village
 
-**Full description:**
+**Full description** (3.25.0; leaves Pro out until a payments profile exists and the products below can be created):
 
-CAT OS turns advanced English into a game. Read demanding passages, untangle arguments, learn the words careful writers use, and watch a little painted village grow every time you get better.
+Think your English is good? Put it to the test in a village that grows every time you get better.
 
-Eight friends live in the village, one for each English skill. Answer well and the friend who teaches that skill grows up, their house grows, and the village comes alive. Nothing grows for time spent. It grows for learning.
+CAT OS turns advanced English into a game. Win quick word battles, read passages that stretch your mind, and collect letters full of strange, brilliant word stories.
 
-WHAT YOU PRACTISE
-• Reading comprehension: original passages on science, philosophy, economics, art and history, from first steps to the hardest level, timed when you want the pressure.
-• Para jumbles: put the sentences back in the author's order, then see why each join holds.
-• Summaries: find the summary that keeps the author's point, not just the words.
-• Odd one out: spot the sentence that breaks the paragraph.
-• Sentence placement, paragraph completion, word bank and critical reasoning sets.
-• Vocabulary rounds and word families that stick.
+⚔️ WORD BATTLES
+One tap starts a 90 second tug of war against a Muddle, a bad habit of English. Right answers pull the rope.
 
-EXPLANATIONS THAT TEACH
-After every answer you see whether you were right and what the answer was. Open the full explanation to learn why your pick tempted you, why the answer holds, and how every other option was built to trap you, plus one reading habit to carry into the next question.
+🏡 A VILLAGE THAT GROWS WHEN YOU LEARN
+Eight friends live here, each with a skill of their own. Answer well and your friend grows up. Nothing grows for time spent. It grows for learning.
 
-A MENTOR THAT NOTICES
-CAT OS remembers the traps you fall for and the skills you are building, and brings back the right questions at the right time.
+🔍 SEE WHY YOU MISSED IT
+Every answer is checked at once. Open the full explanation to see why your choice tempted you, why the right answer holds, and how each other option was built to trap you.
+
+📚 WHAT YOU PRACTISE
+• Reading comprehension: original passages on science, philosophy, economics, art and history, from gentle to very hard
+• Para jumbles: rebuild the author's order
+• Summaries: keep the point, not just the words
+• Odd one out: spot the sentence that breaks the paragraph
+• Sentence placement and paragraph completion
+• Critical reasoning, vocabulary rounds and word families
+
+✉️ SOMETHING NEW TO KEEP
+Win, and a letter arrives with a curiosity about English: words with surprising pasts, people who became words, and more.
+
+🎯 A MENTOR THAT NOTICES
+CAT OS remembers the traps you fall for and brings back the right questions at the right time.
 
 WHO IT IS FOR
-Anyone who wants English that holds up when the text gets hard: students, graduates, professionals, and anyone preparing for a demanding English exam.
+Students, graduates, professionals and anyone who wants English that holds up when the text gets hard.
 
-BUILT ON THE CAT
-Every question is modelled on the famously hard verbal section of the CAT, the entrance exam for India's top business schools. Preparing for CAT VARC? This is your practice ground. Not taking the CAT? It is simply some of the hardest, best-explained English practice you can play.
+PREPARING FOR CAT VARC?
+Questions are modelled on the famously hard verbal section of the CAT, the entrance exam for India's top business schools. Not taking the CAT? It is simply a rich, challenging English game.
 
 FREE, WITH ONE KIND OF AD
-CAT OS is free. The only ad is a short video you choose to watch to open full explanations, and one video opens every explanation for 20 minutes. No banners. No pop-ups. The free app needs an internet connection.
-
-CAT OS PRO
-No ads, every explanation open, and the village plays offline. By the month, by the year, or for life.
+The only ad is a short video you choose to watch to open full explanations. One video opens every explanation for 20 minutes. No banners. No pop-ups. The free app needs an internet connection.
 
 YOUR PROGRESS, SAFE
-Your village lives on your phone. Sign in with Google if you like, and it is saved to your account and comes back on a new phone. Or export a backup file any time.
+Your village lives on your phone. Sign in with Google if you like, to save it to your account and bring it to a new phone.
 
 CAT OS is an independent app. It is not affiliated with the IIMs or the Common Admission Test.
 
 **Category:** Education · **Tags:** Education, Language education, Test preparation · **Contact:** voranakul1@gmail.com · **Website:** https://naaaakuu.github.io/CAT-OS/ · **Privacy policy:** https://naaaakuu.github.io/CAT-OS/privacy.html (account deletion: `#delete-account`)
 
 **Video:** https://www.youtube.com/watch?v=2visFJqtsK0 (16:9, 30 s, the listing's promo). Short: https://youtube.com/shorts/96vS60ifgFs. Both on the owner's YouTube channel, public, made from the real app (`../brag-output/`, outside the repo).
+
+**Pictures:** `feature.png` and `phone-01.jpg` to `phone-08.jpg` here, drawn from the real app by `tools/store/render.mjs` (`frame.html`, `feature.html`).
 
 ## Products (Monetize, Products)
 
