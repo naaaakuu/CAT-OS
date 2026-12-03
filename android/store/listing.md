@@ -51,7 +51,7 @@ CAT OS is an independent app. It is not affiliated with the IIMs or the Common A
 
 **Category:** Education · **Tags:** Education, Language education, Test preparation · **Contact:** voranakul1@gmail.com · **Website:** https://naaaakuu.github.io/CAT-OS/ · **Privacy policy:** https://naaaakuu.github.io/CAT-OS/privacy.html (account deletion: `#delete-account`)
 
-**Video:** https://www.youtube.com/watch?v=2visFJqtsK0 (16:9, 30 s, the listing's promo). Short: https://youtube.com/shorts/96vS60ifgFs. Both on the owner's YouTube channel, public, made from the real app (`../brag-output/`, outside the repo).
+**Video:** https://www.youtube.com/watch?v=roYo4BeISIc (16:9, 30 s, public on the owner's YouTube channel). Source: `../../video-v2/` (HyperFrames, outside the repo), file `../../play-upload/cat-os-video.mp4`.
 
 **Pictures:** `feature.png` and `phone-01.jpg` to `phone-08.jpg` here, drawn from the real app by `tools/store/render.mjs` (`frame.html`, `feature.html`).
 
@@ -67,9 +67,17 @@ Set the INR price and let Play convert it for every other country (local roundin
 
 ## Play Console state (2026-12-03, 3.25.0)
 
-First Production release (full rollout, all countries) sent for review on 2026-12-03 with the short and full description above. The listing still carries the six 3.12.0 screenshots, the old feature graphic and the old video: the pictures here and the new 30 s video (`../../video-v2/`, `../../play-upload/cat-os-video.mp4`) are made but not uploaded (the owner has to drag the files in and put the video on YouTube). AI asset declaration left at "Don't label assets" as found; the owner has not confirmed it.
+3.25.0 is live in Production in all countries, with the short and full description above (managed publishing off).
 
-Left: after approval, add the Play listing to the AdMob app and request review; upload the new pictures and video; a payments profile before Pro can be sold.
+Sent for review later on 2026-12-03: the eight phone screenshots (in order, `phone-01` to `phone-08`), the new feature graphic and the new video. They go live on their own once approved.
+
+AI asset declaration: "Don't label assets", the owner's choice (2026-12-03). The village artwork was made with an image generator (`assets/art/village/generation-prompts.json`).
+
+AdMob: the Google Play store is added to the CAT OS app and verified; AdMob's own review was still running (it said 2 to 3 days), with ads limited until it ends.
+
+Analytics: custom dimensions `activity`, `result`, `plan` added; event data kept 14 months. The Firebase to Google Play link is not made.
+
+Left: a payments profile before Pro can be sold.
 
 ## Play Console state (2026-10-14, 3.12.0)
 
