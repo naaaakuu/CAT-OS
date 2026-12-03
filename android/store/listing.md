@@ -65,6 +65,12 @@ CAT OS is an independent app. It is not affiliated with the IIMs or the Common A
 
 Set the INR price and let Play convert it for every other country (local rounding included); the Pro screen shows whatever Play charges, in the learner's currency. ₹999 a year is about ₹83 a month and saves 58% against twelve months of the monthly plan; lifetime is exactly three years of the yearly plan. Monthly and yearly are separate products, so `Billing.buy` refuses a second subscription from a subscriber.
 
+## Play Console state (2026-12-03, 3.25.0)
+
+First Production release (full rollout, all countries) sent for review on 2026-12-03 with the short and full description above. The listing still carries the six 3.12.0 screenshots, the old feature graphic and the old video: the pictures here and the new 30 s video (`../../video-v2/`, `../../play-upload/cat-os-video.mp4`) are made but not uploaded (the owner has to drag the files in and put the video on YouTube). AI asset declaration left at "Don't label assets" as found; the owner has not confirmed it.
+
+Left: after approval, add the Play listing to the AdMob app and request review; upload the new pictures and video; a payments profile before Pro can be sold.
+
 ## Play Console state (2026-10-14, 3.12.0)
 
 App id 4976374917894694481, personal account Nakul Creations. Done: privacy policy URL, sign-in details (nothing restricted; sign-in is optional), ads (yes), content rating (IARC), target audience 18+, data safety (AdMob and Analytics data; account creation by OAuth with the deletion URL above; name, email, user IDs and in-app progress ("Other actions"): collected, not shared, optional, for app functionality and account management), advertising ID, category, tags, contact details, default store listing (3.12.0 text, video, icon, feature graphic, six screenshots), internal testers, closed-testing track "Alpha" targeting all 178 countries (no release on it yet). All of it sent for review on 2026-10-14. Production is locked until the closed test.
