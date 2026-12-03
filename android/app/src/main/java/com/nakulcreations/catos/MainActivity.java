@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -68,7 +69,8 @@ public class MainActivity extends ComponentActivity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.brand));
         web = new WebView(this);
-        web.setBackgroundColor(getColor(R.color.paper));
+        // The splash's green until the page paints (it was paper: a blank cream screen between the splash and the intro).
+        web.setBackgroundColor(getColor(R.color.brand));
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
@@ -132,6 +134,12 @@ public class MainActivity extends ComponentActivity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            // Without this the WebView paints a grey play button over every video until its first
+            // frame decodes: on a slow phone the opening video looked like an ad about to load.
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (picked != null) picked.onReceiveValue(null);

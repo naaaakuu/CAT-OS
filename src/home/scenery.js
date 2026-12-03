@@ -21,12 +21,29 @@ import { gradeOf } from './houses.js';
 import { SQUARE_BOX, paintSquareGround, squarePieces, posterOn } from './square.js';
 
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+/* A canvas that stays on the CPU. Chrome puts big canvases on the GPU and small ones on the CPU, and drawing
+   a GPU canvas into a CPU one makes the page wait for the GPU to read it back: on a phone whose GPU is
+   already busy compositing the valley, that wait was six seconds (3.26.0). So every picture that is only a
+   source (a re-lit sprite, a copy, a baked body) lives on the CPU: the GPU is only ever handed pixels,
+   never asked for them. */
+const cpuCanvas = (w, h) => { const c = canvasOf(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
 
 const IMG = {};
 let loading = null;
 const load = (src) => { const i = new Image(); i.decoding = 'async'; i.src = src; return i.decode().then(() => i); };
+/* Pictures that are drawn into CPU canvases (re-lit, baked, refracted) are copied into a CPU canvas the
+   moment they decode. Once a GPU canvas has drawn an image, Chrome keeps it on the GPU, and every later
+   draw of it into a CPU canvas waits for the GPU to read it back: the house bake and the re-lit painting
+   stalled a phone for seconds that way (3.26.0). The copy carries naturalWidth/Height like the image. */
+const ON_CPU = new Set(['terrain', 'trunk', 'canopy', 'bridgeStone', 'bridgeWood', 'water', 'falls', 'fx']);
+const toCpu = (img) => {
+  const c = cpuCanvas(img.naturalWidth, img.naturalHeight);
+  c.getContext('2d').drawImage(img, 0, 0);
+  return Object.assign(c, { naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, src: img.src });
+};
+const loadCpu = (src) => load(src).then(toCpu);
 
 /** What the scene cannot be drawn without; the moving parts' atlases, the water and the leaves follow (each user waits for its own). */
 const ESSENTIAL = new Set(['terrain', 'trunk', 'canopy', 'bridgeStone', 'bridgeWood']);
@@ -35,11 +52,11 @@ let extras = null;
 export function loadScenery() {
   if (!loading) {
     const jobs = [
-      ...Object.entries(ART_FILES).filter(([k]) => ESSENTIAL.has(k)).map(([k, src]) => load(src).then((i) => { IMG[k] = i; })),
-      ...Object.entries(HOUSES).map(([id, h]) => load(h.file).then((i) => { IMG[id] = i; })),
+      ...Object.entries(ART_FILES).filter(([k]) => ESSENTIAL.has(k)).map(([k, src]) => (ON_CPU.has(k) ? loadCpu : load)(src).then((i) => { IMG[k] = i; })),
+      ...Object.entries(HOUSES).map(([id, h]) => loadCpu(h.file).then((i) => { IMG[id] = i; })),
     ];
     loading = Promise.all(jobs).then(() => IMG, (err) => { loading = null; throw err; });
-    extras = Promise.allSettled(Object.entries(ART_FILES).filter(([k]) => !ESSENTIAL.has(k)).map(([k, src]) => load(src).then((i) => { IMG[k] = i; })));
+    extras = Promise.allSettled(Object.entries(ART_FILES).filter(([k]) => !ESSENTIAL.has(k)).map(([k, src]) => (ON_CPU.has(k) ? loadCpu : load)(src).then((i) => { IMG[k] = i; })));
   }
   return loading;
 }
@@ -63,7 +80,10 @@ export function lightOf(hour, weather) {
 
 /* ---- Baking a house body --------------------------------------------- */
 
-const idle = () => new Promise((res) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => res(), { timeout: 120 }) : setTimeout(res, 16)));
+/* A short rest between slices of baking. It used to wait for an idle moment, which a busy phone almost
+   never has: the houses took twenty seconds or more to appear (3.26.0). Now each 7 ms slice yields to the
+   frame and goes on. */
+const idle = () => new Promise((res) => setTimeout(res, 4));
 
 /**
  * One house body for a stage and an hour, as a canvas of the sprite's own
@@ -116,10 +136,35 @@ async function bakeBody(id, stage, light, isAborted) {
   return c;
 }
 
+/**
+ * Redraw `src` into `canvas` (scaled to fill it) with the hour's multiply baked in. This is how the
+ * painting, the cobbles and the contact shadows take the hour's light: the CSS tint used to lay a
+ * full-valley `mix-blend-mode: multiply` over them, and a blend mode over the moving river makes the
+ * compositor re-blend the whole valley every frame (3.26.0: the map flickered on ordinary phones).
+ */
+export function tintInto(canvas, src, light, { opaque = false } = {}) {
+  const g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+  // The canvas may still carry its painter's scale and offset (the square's, the shadows'): draw in plain pixels.
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.filter = 'none';
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, w, h);
+  g.drawImage(src, 0, 0, w, h);
+  if (!light) return canvas;
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgb(${Math.round(light[0] * 255)},${Math.round(light[1] * 255)},${Math.round(light[2] * 255)})`;
+  g.fillRect(0, 0, w, h);
+  // A picture with no transparency (the painting) needs no second pass to keep its alpha.
+  if (!opaque) { g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, w, h); }
+  g.globalCompositeOperation = 'source-over';
+  return canvas;
+}
+
 /** A sprite with the hour's multiply baked in (bridges, trees, the square's pieces). */
-function tinted(img, light, region = null) {
+export function tinted(img, light, region = null) {
   const [sx, sy, sw, sh] = region ?? [0, 0, img.naturalWidth ?? img.width, img.naturalHeight ?? img.height];
-  const c = canvasOf(sw, sh), g = c.getContext('2d');
+  const c = cpuCanvas(sw, sh), g = c.getContext('2d');
   g.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
   if (light) {
     g.globalCompositeOperation = 'multiply';
@@ -150,7 +195,7 @@ export function houseFrame(id) {
 }
 
 function shadowLayer(scale = 0.5) {
-  const W = 1086, H = 1448, c = canvasOf(W * scale, H * scale), g = c.getContext('2d');
+  const W = 1086, H = 1448, c = cpuCanvas(W * scale, H * scale), g = c.getContext('2d');
   g.scale(scale, scale);
   g.filter = `blur(${Math.round(10 * scale)}px)`;
   const blob = (x, y, rx, ry, a) => { g.fillStyle = `rgba(36,40,18,${a})`; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
@@ -193,15 +238,30 @@ export async function composeStill({ stages = null, scale = 1 } = {}) {
  * Mount the valley's layers into `.cw-map`, after its terrain <img>.
  * @returns {{ parts(id): {canvas, g, box} , setLook(stages, hour, weather): Promise, destroy() }}
  */
-export function mountScene(map, { reduced = false } = {}) {
+export function mountScene(map, { reduced = false, lite = false } = {}) {
   const terrain = map.querySelector('.cw-art');
-  // The square's cobbles: flat on the terrain, under the hour's tint like the painting (no z-index).
+  /* Canvas pixels per world pixel: what the screen shows with the whole valley's height on it, with room
+     for the push in to a door (less room on a light phone, where memory is what runs out first). A sprite
+     is never drawn sharper than its own pixels. Every canvas below used to be its sprite's full size:
+     about 13 million pixels for a screen that shows 2. */
+  const D = ((window.innerHeight || 800) / 1448) * (window.devicePixelRatio || 1) * (lite ? 1.25 : 2);
+  const fine = (k) => clamp(k * D, 0.2, 1);
+  // The painting with the hour's light in it (drawn by setLook); under it the plain picture, hidden while it shows.
+  const litArt = cpuCanvas(1, 1);
+  litArt.className = 'cw-art-lit';
+  litArt.setAttribute('aria-hidden', 'true');
+  litArt.hidden = true;
+  terrain.before(litArt);
+  // The square's cobbles: flat on the terrain, taking the hour's light like the painting (no z-index).
+  // Shown as painted; a plain copy is kept only once an hour's light has to be baked into it.
   const squareGround = paintSquareGround(2);
+  let squarePlain = null;
   squareGround.className = 'cw-square';
   squareGround.setAttribute('aria-hidden', 'true');
   squareGround.style.cssText = `left:${SQUARE_BOX.x}px;top:${SQUARE_BOX.y}px;width:${SQUARE_BOX.w}px;height:${SQUARE_BOX.h}px`;
   terrain.after(squareGround);
   const shadows = shadowLayer();
+  let shadowsPlain = null;
   shadows.className = 'cw-shadows';
   shadows.setAttribute('aria-hidden', 'true');
   squareGround.after(shadows);
@@ -213,7 +273,7 @@ export function mountScene(map, { reduced = false } = {}) {
 
   // bridges: flat under every friend (a friend on the deck is drawn over its rails)
   const bridges = BRIDGES.map((s) => {
-    const b = placedBox(s), [vx, vy, vw, vh] = s.vis, el = canvasOf(vw + 8, vh + 8);
+    const b = placedBox(s), [vx, vy, vw, vh] = s.vis, el = canvasOf((vw + 8) * fine(b.k), (vh + 8) * fine(b.k));
     el.className = 'cw-bridge'; el.dataset.bridge = s.id;
     place(el, b.x + (vx - 4) * b.k, b.y + (vy - 4) * b.k, (vw + 8) * b.k, (vh + 8) * b.k, 3);
     scene.append(el);
@@ -225,7 +285,7 @@ export function mountScene(map, { reduced = false } = {}) {
   for (const id of Object.keys(HOUSES)) {
     const h = HOUSES[id], b = PLACED[id], f = houseFrame(id), [vx, vy, vw, vh] = h.vis;
     const N = 896, top = vy - 4, mid = h.ground, bot = Math.min(N, vy + vh + 4), left = vx - 4, wide = vw + 8;
-    const walls = canvasOf(wide, mid - top), ground = canvasOf(wide, bot - mid);
+    const q = fine(b.k), walls = canvasOf(wide * q, (mid - top) * q), ground = canvasOf(wide * q, (bot - mid) * q);
     walls.className = 'cw-house'; ground.className = 'cw-house cw-house--ground';
     walls.dataset.house = ground.dataset.house = id;
     place(ground, b.x + left * b.k, b.y + mid * b.k, wide * b.k, (bot - mid) * b.k, 4);
@@ -243,7 +303,7 @@ export function mountScene(map, { reduced = false } = {}) {
     const el = document.createElement('div');
     el.className = 'cw-tree';
     place(el, b.x + vx * b.k, b.y + vy * b.k, vw * b.k, vh * b.k, t.y);
-    const trunk = canvasOf(vw, vh), canopy = canvasOf(vw, vh);
+    const q = fine(b.k), trunk = canvasOf(vw * q, vh * q), canopy = canvasOf(vw * q, vh * q);
     trunk.className = 'cw-tree__trunk'; canopy.className = 'cw-tree__canopy';
     canopy.style.transformOrigin = `${(((TREE.pivot[0] - vx) / vw) * 100).toFixed(1)}% ${(((TREE.pivot[1] - vy) / vh) * 100).toFixed(1)}%`;
     canopy.style.setProperty('--sway', `${(7 + i * 1.3).toFixed(1)}s`);
@@ -270,6 +330,7 @@ export function mountScene(map, { reduced = false } = {}) {
   for (const t of trees) observer.observe(t.el);
 
   let job = 0, disposed = false, lastLight = undefined;
+  const lightListeners = new Set();
   const drawInto = (canvas, src, region) => {
     const [sx, sy, sw, sh] = region, g = canvas.getContext('2d');
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -281,6 +342,8 @@ export function mountScene(map, { reduced = false } = {}) {
   return {
     houses,
     images: IMG,
+    /** Be told when the hour's light changes: fn(light | null, the painting as it now looks). The river refracts that picture. */
+    onLight(fn) { lightListeners.add(fn); return () => lightListeners.delete(fn); },
     /** Where the square's pieces stand ({ id, x, y }), for the gates. */
     pieces: pieces.map(({ id, x, y }) => ({ id, x, y })),
     /** Post a Muddle on the square's notice board (its sheet's first frame); null takes the poster down to a blank playbill. */
@@ -296,11 +359,41 @@ export function mountScene(map, { reduced = false } = {}) {
       const light = lightOf(hour, weather), key = JSON.stringify(light);
       if (key !== lastLight) {
         lastLight = key;
+        // The painting, the cobbles and the shadows: the hour's light baked in (no blend layer over the valley).
+        if (light) {
+          const src = IMG.terrain;
+          if (litArt.width !== src.naturalWidth) { litArt.width = src.naturalWidth; litArt.height = src.naturalHeight; }
+          tintInto(litArt, src, light, { opaque: true });
+          litArt.hidden = false; terrain.style.visibility = 'hidden';
+        } else {
+          litArt.hidden = true; terrain.style.visibility = '';
+          litArt.width = litArt.height = 1;
+        }
+        const keep = (c) => { const k = cpuCanvas(c.width, c.height); k.getContext('2d').drawImage(c, 0, 0); return k; };
+        if (light || squarePlain) { squarePlain ??= keep(squareGround); tintInto(squareGround, squarePlain, light); }
+        if (light || shadowsPlain) { shadowsPlain ??= keep(shadows); tintInto(shadows, shadowsPlain, light); }
+        for (const fn of lightListeners) fn(light, light ? litArt : terrain);
         for (const b of bridges) drawInto(b.el, tinted(IMG[b.s.id === 'stone' ? 'bridgeStone' : 'bridgeWood'], light), b.region);
         const trunk = tinted(IMG.trunk, light), canopy = tinted(IMG.canopy, light);
         for (const t of trees) { drawInto(t.trunk, trunk, t.region); drawInto(t.canopy, canopy, t.region); }
         pieceLight = light;
         for (const p of pieces) lightPiece(p, light);
+      }
+      // Every house shows at once: the sprite with its stage's colour and the hour's light laid on by the GPU
+      // (only lit glass is not yet right). The exact bake below replaces each one as it finishes.
+      for (const id of Object.keys(HOUSES)) {
+        const H = houses[id];
+        if (H.baked || H.quick === key) continue;
+        const img = IMG[id], f = img.naturalWidth / 896, gr = gradeOf(clamp(Math.floor(Number(stages?.[id]) || 0), 0, 10));
+        const c = cpuCanvas(img.naturalWidth, img.naturalHeight), g = c.getContext('2d');
+        if ('filter' in g) g.filter = `saturate(${gr.sat}) brightness(${gr.bri})`;
+        g.drawImage(img, 0, 0);
+        g.filter = 'none';
+        const body = light ? tinted(c, light) : c;
+        const { left, top, mid, bot, wide } = H.cut;
+        drawInto(H.walls, body, [left * f, top * f, wide * f, (mid - top) * f]);
+        drawInto(H.ground, body, [left * f, mid * f, wide * f, (bot - mid) * f]);
+        H.quick = key;
       }
       for (const id of Object.keys(HOUSES)) {
         // A house whose stage and light are unchanged keeps its picture (baking is a pass over every pixel).
@@ -316,7 +409,7 @@ export function mountScene(map, { reduced = false } = {}) {
       }
       scene.dataset.ready = 'true';
     },
-    destroy() { disposed = true; job += 1; observer.disconnect(); scene.remove(); shadows.remove(); squareGround.remove(); },
+    destroy() { disposed = true; job += 1; lightListeners.clear(); observer.disconnect(); scene.remove(); shadows.remove(); squareGround.remove(); litArt.remove(); terrain.style.visibility = ''; },
   };
 }
 

@@ -136,6 +136,29 @@
 <body>
 <!-- The intro video's curtain; empty and hidden unless html[data-intro] (shell/intro.js, intro.css). -->
 <div id="intro" class="intro" role="region" aria-label="CAT OS intro"></div>
+<!-- The intro video starts here, before the app's scripts load, so a slow phone shows it at once instead of a blank
+     curtain. shell/intro.js adopts it. The poster is a transparent pixel and the video stays invisible until its
+     first frame plays: Android's WebView otherwise draws a grey play button that reads like an ad loading.
+     'catos:intro-sound' is the Music volume intro.js last saw (the real setting lives in IndexedDB). -->
+<script>
+  try {
+    if (document.documentElement.hasAttribute('data-intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var iv = document.createElement('video');
+      iv.className = 'intro__video';
+      iv.poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      iv.playsInline = true; iv.preload = 'auto';
+      iv.setAttribute('playsinline', ''); iv.setAttribute('aria-hidden', 'true');
+      var isnd = parseFloat(localStorage.getItem('catos:intro-sound'));
+      if (!(isnd >= 0 && isnd <= 1)) isnd = 1;
+      iv.muted = isnd <= 0; iv.volume = isnd;
+      iv.addEventListener('playing', function () { iv.classList.add('is-playing'); });
+      iv.src = './assets/intro/nakul-creations-portrait.mp4';
+      document.getElementById('intro').appendChild(iv);
+      var ip = iv.play();
+      if (ip && ip.catch) ip.catch(function () { iv.muted = true; iv.play().catch(function () {}); });
+    }
+  } catch (e) { /* intro.js makes its own */ }
+</script>
 <!-- #/rc is sixty tab stops deep before the first passage. -->
 <a class="skip" href="#view">Skip to content</a>
   <!-- The shell: a header, a view outlet the router renders into, bottom nav. -->

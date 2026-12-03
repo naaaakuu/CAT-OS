@@ -42,7 +42,11 @@ final class Ads {
     private final List<Runnable> waiting = new ArrayList<>();
     private final ConsentInformation consent;
     private RewardedAd ad;
-    private boolean loading, ready, started;
+    private boolean loading, ready, started, initialising;
+    /* The SDK runs its own JavaScript in a hidden WebView, and every WebView in an app shares one
+       thread: started at once it slowed the opening video and the village loading underneath it on
+       ordinary phones (3.26.0). It starts once the village has settled, or the moment a video is asked for. */
+    private static final long START_AFTER_MS = 10000;
 
     Ads(Activity act, BooleanSupplier pro) {
         this.act = act;
@@ -57,6 +61,12 @@ final class Ads {
     private void start() {
         if (started || !consent.canRequestAds()) return;
         started = true;
+        main.postDelayed(this::initialise, START_AFTER_MS);
+    }
+
+    private void initialise() {
+        if (!started || initialising) return;
+        initialising = true;
         new Thread(() -> MobileAds.initialize(act, status -> main.post(() -> { ready = true; if (!pro.getAsBoolean()) load(); }))).start();
     }
 
@@ -92,7 +102,7 @@ final class Ads {
         };
         waiting.add(attempt);
         main.postDelayed(attempt, WAIT_MS);
-        if (!ready) return;   // initialisation finishes, loads, and flushes
+        if (!ready) { initialise(); return; }   // initialisation finishes, loads, and flushes
         load();
     }
 

@@ -4,6 +4,19 @@
 > Versions here are app releases; they map onto the capability milestones in
 > `PROJECT_ROADMAP.md` (0.x releases build toward Roadmap V1.0).
 
+## 3.26.0: A village every phone can run (2026-12-04)
+
+On ordinary Android phones (owner, first installs from Play) the opening video showed a grey play button like an ad loading, the village kept vanishing and redrawing, and the houses took twenty seconds to appear. Measured on a 2 GB emulator with a software GPU, fresh install: houses fully drawn at 7.4 s from 12.6-16 s, the village on screen at 12.5 s from 16-19 s, the steady village 9 fps from 4.8-7.
+
+- Intro: the video starts from `index.html` before the app's scripts load (adopted by `shell/intro.js`), with a transparent poster, invisible until its first frame plays; `MainActivity` overrides `getDefaultVideoPoster`. The WebView's pre-paint colour is the splash green, not cream. A video that sits on its last frame without firing `ended` ends anyway.
+- No blend modes over the valley: the hour's light is baked into the painting, cobbles, shadows and river (`scenery.js tintInto`, `onLight`, `water.js setLight`) instead of a full-valley `mix-blend-mode: multiply`, which made the compositor re-blend the whole valley every frame. No backdrop blur on the top bar. The corner leaves' dusk and night colour is a baked picture, not a CSS filter.
+- Canvases are sized to what the screen shows (`mountScene` `D`): about half the pixels.
+- Every canvas that is only a source (re-lit sprites, copies, baked bodies, paint.js sprites, the river) stays on the CPU, and pictures drawn on the CPU are copied there on decode (`toCpu`). Drawing a GPU canvas or image into a CPU canvas made the page wait for the GPU to read it back: 6 seconds on a busy phone. The river used to refract a CPU canvas ~600 times a frame into GPU-sized surfaces.
+- Houses show at once (the GPU-tinted sprite) and the exact bake replaces each; the bake runs in steady 7 ms slices instead of waiting for idle time a busy phone never has.
+- The light village (`village.js liteVillage`: under 8 GB, or a device life.js sees struggling): no oak sway, cloud shadows, sun sweep, halo breathing or per-friend CSS filters; 30 fps, the air canvas at 15, house parts at 8, the river at 9.
+- AdMob starts 10 s after launch (or when a video is asked for): its hidden WebView shares the page's thread.
+- Talk (owner, same day): ambient lines keep a 10 s quiet gap and never speak over a pinned hello; one friend says hello on arrival, the rest wave; chats and visits every 25-50 s. A bubble that would start under the top bar opens below its friend. Name plates are kept clear of the top bar's real buttons (measured, not guessed) and are re-measured once fonts load, so none runs off the edge.
+
 ## 3.25.0: Counting what matters (2026-12-03)
 
 Analytics saw screens, sign-ins and shares only, so it could not say whether anyone finished anything or ever asked for a video (28 days: 120 ad requests, 0 impressions).

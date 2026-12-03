@@ -17,9 +17,13 @@ const TAU = Math.PI * 2;
 const SC = 3;
 export const INK = '#3b2a1c';
 
+/* Sprites are sources, painted into the valley's canvases: they stay on the CPU (willReadFrequently).
+   A big one would otherwise land on the GPU, and every draw of it into a CPU canvas makes the page wait
+   for the GPU to read it back, seconds on a busy phone (3.26.0). */
 export function canvasOf(w, h) {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
+  c.getContext('2d', { willReadFrequently: true });
   return c;
 }
 

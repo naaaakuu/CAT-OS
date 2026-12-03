@@ -9,6 +9,8 @@
 - Houses order in `HOUSES` is deliberate (as CAT weights sections); do not reorder it to match a request's list.
 
 ## Village and UI
+- Phones (3.26.0, measured on a 2 GB emulator with a software GPU, `adb` + WebView devtools): no `mix-blend-mode`, `backdrop-filter` or CSS `filter` on or over anything that moves in the valley; each is redone every frame by the compositor (the full-valley multiply tint made the map vanish and redraw on ordinary phones). Bake the look into a canvas instead.
+- Never draw a GPU canvas or image into a CPU canvas in the village. Chrome puts canvases of 256x256 or more on the GPU and smaller ones on the CPU, and once a GPU canvas has drawn an `<img>` the image lives there too; drawing either into a CPU canvas waits for a GPU readback (6 s at startup on a busy GPU; `RasterImplementation::ReadbackImagePixels` in a trace). Sources are CPU canvases (`willReadFrequently`: scenery.js `cpuCanvas`/`toCpu`, paint.js `canvasOf`, water.js); the GPU only ever receives uploads.
 - Friend card order: hero, name, "Teaches X", mood, the single Help CTA, level bar, "More ways to practice", Achievements button (lore lives in a native `popover`). Presentation tweaks must not touch `economy.js` math.
 - Never name a CSS class `.now` (world.css `.now` is a fixed bottom bar) or `.cw-glow` (lamp halo; the Glow icon is `cw-orb`). Use `is-now`/`is-on`.
 - `.run` screens scroll `.run__body`, not `window`; `window.scrollTo` is a no-op inside them. Wide (>=64rem) RC splits passage|question, `<details class="reread">` forced open.

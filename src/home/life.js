@@ -102,11 +102,11 @@ const PROPS = {
  *   houses  src/home/houses.js createHouseLife(), or null
  *   memory  { get, set } on this device's small store: which lines each friend has already said, so none comes round again early
  */
-export function createLife(root, { pets: petsState, atmo, reduced, view = null, houses = null, memory = null, images = null }) {
+export function createLife(root, { pets: petsState, atmo, reduced, lite = false, view = null, houses = null, memory = null, images = null }) {
   const map = root.querySelector('.cw-map');
   const canvas = root.querySelector('.cw-life');
   const g = canvas.getContext('2d');
-  const water = createWater(map, { reduced, images });
+  const water = createWater(map, { reduced, images, lite });
   let pets = petsState;
   let hour = atmo.hour, weather = atmo.weather, season = atmo.season;
   const night = () => hour === 'night';
@@ -181,7 +181,23 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
     return r.line;
   };
 
-  const say = (a, html, ms = 2600, { talk = true, speak = true, soft = false } = {}) => {
+  /* Talk that nobody asked for (a friend musing, an arrival hello, the start of a chat or a visit) keeps a
+     quiet gap after it (owner, 2026-12-04: lines came round too often and too fast). A tap, the tour or a
+     party always speaks. */
+  const QUIET_MS = 10000;
+  let quietUntil = 6000;
+  const pinnedUp = () => actors.some((o) => o.sayUntil && o.bubble.classList.contains('is-pinned'));
+  const mayTalk = () => now >= quietUntil && !pinnedUp() && !actors.some((o) => o.sayUntil);
+  /* Where a bubble may start on screen: under the top bar's buttons (measured when a line is said). */
+  const hud = root.querySelector('.cw-hud'), viewportEl = root.querySelector('.cw-viewport');
+  const hudLine = () => {
+    if (!hud || !viewportEl) return 0;
+    let bottom = 0;
+    for (const el of hud.querySelectorAll('button, a')) { const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); }
+    return bottom ? bottom - viewportEl.getBoundingClientRect().top + 8 : 0;
+  };
+  const say = (a, html, ms = 2600, { talk = true, speak = true, soft = false, ambient = false } = {}) => {
+    if (ambient && !mayTalk()) return false;
     /* One voice in the valley at a time (owner, 2026-11-30: three bubbles at once read as clutter):
        whoever was talking stops when someone else starts. A pinned line (the first hello) is left alone. */
     for (const o of actors) if (o !== a && o.sayUntil && !o.bubble.classList.contains('is-pinned')) o.sayUntil = now;
@@ -189,6 +205,9 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
     a.bubble.hidden = false;
     a.bubble.classList.remove('is-out');
     a.sayUntil = now + ms;
+    quietUntil = Math.max(quietUntil, now + ms + (ambient ? QUIET_MS : 6000));
+    // Measured once per line, for paintPet's check that the bubble clears the top bar.
+    a.bubbleH = a.bubble.offsetHeight; a.hudLine = hudLine(); a.below = null;
     if (talk) a.talkUntil = now + Math.min(ms - 300, 1800);
     const text = a.bubble.textContent;
     if (speak && text && !reduced) voice(a.id, text, { soft });
@@ -233,7 +252,7 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
     if (a.id === 'toffee') {
       if (night()) { a.state = r < 0.6 ? 'sleep' : 'idle'; a.until = now + rand(8e3, 16e3); return; }
       if (a.node !== a.home && r < 0.5) { walkTo(a, a.home, 'idle'); return; }
-      if (r >= 0.88 && now >= nextSocialAt && !chats.length && startVisit(a)) return;
+      if (r >= 0.88 && now >= nextSocialAt && mayTalk() && !chats.length && startVisit(a)) return;
       if (r < 0.4 && startChore(a)) return;
       if (r < 0.5) { const n = freeNode(SPOTS.fire.filter((x) => x !== a.node), a); if (n) { walkTo(a, n, 'idle'); return; } }
       if (r < 0.6) { const n = freeNode(['m37', 'm36', 'f3'], a); if (n) { walkTo(a, n, 'idle'); return; } }
@@ -249,7 +268,7 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
     // there and back, so only a few decisions in a hundred are a stroll, and one social call (a chat) runs at a time.
     const away = !YARD[a.id].includes(a.node);
     if (r < (away ? 0.6 : 0.7)) { goChore(a); return; }
-    if (r >= 0.85 && r < 0.96 && now >= nextSocialAt && !chats.length && !visit && w !== 'missing' && ((Math.random() < 0.7 && startVisit(a)) || startChat(a))) return;
+    if (r >= 0.85 && r < 0.96 && now >= nextSocialAt && mayTalk() && !chats.length && !visit && w !== 'missing' && ((Math.random() < 0.7 && startVisit(a)) || startChat(a))) return;
     if (r >= 0.96) {
       if (r < 0.98) { const n = freeNode(SPOTS.plaza, a); if (n) { walkTo(a, n, 'idle'); return; } }
       if (r < 0.985) { const n = freeNode(SPOTS.bench, a); if (n) { walkTo(a, n, 'sit'); return; } }
@@ -284,7 +303,7 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
       if (c.a.state !== 'wait' || c.b.state !== 'wait') continue;
       if (!c.at) { c.a.facing = c.b.x >= c.a.x ? 1 : -1; c.b.facing = -c.a.facing; c.at = now; }
       if (now < c.at) continue;
-      if (c.step >= c.n) { chats.splice(i, 1); c.a.partner = c.b.partner = null; nextSocialAt = now + rand(15e3, 35e3); decide(c.a); decide(c.b); continue; }
+      if (c.step >= c.n) { chats.splice(i, 1); c.a.partner = c.b.partner = null; nextSocialAt = now + rand(25e3, 50e3); quietUntil = Math.max(quietUntil, now + QUIET_MS); decide(c.a); decide(c.b); continue; }
       const speaker = c.step % 2 ? c.b : c.a;
       let text = pickOf(CHAT_ICONS);
       if (Math.random() < 0.35) {
@@ -322,7 +341,7 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
   const endVisit = (done) => {
     const { g, h } = visit;
     visit = null; delete root.dataset.visit;
-    nextSocialAt = now + rand(15e3, 35e3);
+    nextSocialAt = now + rand(25e3, 50e3); quietUntil = Math.max(quietUntil, now + QUIET_MS);
     for (const x of [g, h]) {
       if (x.partner === (x === g ? h : g)) x.partner = null;
       if (x.state !== 'wait' && x.state !== 'chore') continue;   // already off on its own (a party, an introduction)
@@ -484,6 +503,10 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
       const bx = Math.max(v.x + pad, Math.min(v.x + v.w - pad, a.x));
       a.bubble.style.marginLeft = `${(bx - a.x).toFixed(1)}px`;
       a.bubble.style.visibility = a.x < v.x || a.x > v.x + v.w ? 'hidden' : '';
+      // A bubble that would start under the top bar's buttons opens below its friend instead.
+      const top = (a.y - v.y) * v.s - (a.size + 6) * v.s - (a.bubbleH ?? 0);
+      const below = top < (a.hudLine ?? 0);
+      if (below !== a.below) { a.below = below; a.bubble.classList.toggle('is-below', below); }
     }
     const z = Math.round(a.y);
     if (z !== a.lastZ) { a.lastZ = z; a.el.style.zIndex = String(z); a.top.style.zIndex = String(z); }
@@ -793,7 +816,9 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
      120 Hz screen reaches by waiting out every other refresh on a timer (a
      skipped requestAnimationFrame would still wake the page to restyle every
      CSS animation); 33.3 once this device shows it cannot keep 60. */
-  let step = 1000 / 60, fast = null, intervals = [], lastT = 0, slowWindows = 0, mode30At = 0, retry = 20000;
+  // A light phone (village.js liteVillage) runs at 30 from the start and stays there.
+  let airDt = 0, airSkip = false;
+  let step = 1000 / (lite ? 30 : 60), fast = null, intervals = [], lastT = 0, slowWindows = 0, mode30At = 0, retry = 20000;
   const schedule = (t0) => {
     if (destroyed) return;
     const spent = performance.now() - t0, wait = step - spent - 4;
@@ -810,8 +835,9 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
     if (step < 20) {
       // Three slow windows in a row (and not while the village is still setting up): drop to 30.
       slowWindows = mean > 23 && now > 4000 ? slowWindows + 1 : 0;
-      if (slowWindows >= 3) { step = 1000 / 30; slowWindows = 0; mode30At = now; }
-    } else if (now - mode30At > retry) {
+      // A device that cannot keep 60 also drops the decorative CSS motion (home.css .cw[data-lite]) for this visit.
+      if (slowWindows >= 3) { step = 1000 / 30; slowWindows = 0; mode30At = now; root.setAttribute('data-lite', ''); }
+    } else if (!lite && now - mode30At > retry) {
       // Try 60 again after a while (longer each time); if it struggles it comes back down.
       step = 1000 / 60; mode30At = now; retry = Math.min(retry * 2, 320000);
     }
@@ -831,7 +857,9 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
       runVisit();
     }
     for (const a of actors) paintPet(a);
-    if (!reduced) air(dt);
+    // The air canvas covers the screen and every redraw is an upload: a light phone redraws it 15 times a second.
+    airDt += dt;
+    if (!reduced && (!lite || (airSkip = !airSkip))) { air(airDt); airDt = 0; }
     if (!reduced) water.paint(now, weather, viewNow);
     schedule(t0);
   };
@@ -860,7 +888,7 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
       if (sig) signature(id, sig);
       return said;
     },
-    /** The friends you can see wave hello as you arrive, one after another. */
+    /** The friends you can see wave hello as you arrive, one after another; one of them says it (if the valley is quiet). */
     greet(ids) {
       if (reduced) return;
       ids.forEach((id, i) => setTimeout(() => {
@@ -868,7 +896,8 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
         if (!a || destroyed || a.sayUntil) return;
         a.reactUntil = now + 700; a.happyUntil = now + 1600;
         if (a.state === 'sleep' || a.state === 'doze') { a.state = 'idle'; a.until = now + 2600; }
-        say(a, `<span>${deal(a.id, night() ? 'arriveNight' : 'arrive')}</span>`, 2400, { speak: false });
+        if (i === 0) { quietUntil = Math.min(quietUntil, now); say(a, `<span>${deal(a.id, night() ? 'arriveNight' : 'arrive')}</span>`, 2600, { speak: false, ambient: true }); }
+        else heart(a);
       }, 500 + i * 420));
     },
     /** For the browser gates: that visit now, if the guest and host are free. */
@@ -921,8 +950,9 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
       if (reduced) return '';
       const a = pickOf(actors.filter((x) => ids.includes(x.id) && !x.sayUntil && !x.partner && x.state !== 'sleep' && x.state !== 'doze' && x.state !== 'cheer'));
       if (!a) return '';
+      if (!mayTalk()) return '';
       const line = deal(a.id, 'muse');
-      say(a, `<span>${line}</span>`, 4400, { soft: true });
+      say(a, `<span>${line}</span>`, 4400, { soft: true, ambient: true });
       return line;
     },
     /** The friends who have a "!" over their heads: today's three, until they are helped. */
@@ -950,6 +980,8 @@ export function createLife(root, { pets: petsState, atmo, reduced, view = null, 
     housesChanged() { redraw(); },
     /** The village's grown copy of the painting is ready: the water refracts that one. */
     setPainting(c) { water.setSource(c); },
+    /** The hour's light changed (scenery.js onLight): the river refracts the painting as it now looks. */
+    setLight(light, painting) { water.setLight(light, painting); },
     update(next) {
       pets = next;
       for (const a of actors) { const w = wordOf(a.id); if (w !== a.word) { a.word = w; if (a.state !== 'walk' && a.state !== 'chore') a.until = now; } }

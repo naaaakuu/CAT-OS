@@ -25,7 +25,11 @@ html[data-intro] .intro.is-leaving { opacity: 0; pointer-events: none; }
   height: 100%;
   object-fit: contain;
   background: #17152b;
+  /* Invisible until its first frame plays (intro.js / index.html add .is-playing): no poster, no grey play button. */
+  opacity: 0;
+  transition: opacity 180ms ease-out;
 }
+.intro__video.is-playing { opacity: 1; }
 
 .intro__skip {
   position: absolute;

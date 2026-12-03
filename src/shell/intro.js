@@ -19,6 +19,7 @@ const VIDEO = './assets/intro/nakul-creations-portrait.mp4'; // vertical only; a
 const START_BY_MS = 4000;  // not playing by now: something is wrong, carry on
 const LONGEST_MS = 9000;   // five seconds of video; anything past this is a stall
 const LEAVE_MS = 350;      // the curtain's fade, and the sound's
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; // a transparent pixel, the video's poster
 
 let finished = Promise.resolve();
 
@@ -75,9 +76,16 @@ export function beginIntro() {
   const root = document.documentElement;
   const curtain = document.getElementById('intro');
   const title = titleWanted();
-  if (!root.hasAttribute('data-intro') || !curtain) { if (title) finished = showTitle(); return; }
+  // index.html may already have started the video (so a slow phone shows it at once): adopt it.
+  const early = curtain?.querySelector('video.intro__video') ?? null;
+  const p = feedbackPrefs();
+  const level = p.music ? p.musicVolume : 0;
+  // The next cold open starts the video before this module loads, at this volume (the setting itself lives in IndexedDB).
+  try { localStorage.setItem('catos:intro-sound', String(Math.min(1, Math.max(0, level)))); } catch { /* no storage */ }
+  const drop = () => { if (early) { early.pause(); early.removeAttribute('src'); early.load(); early.remove(); } };
+  if (!root.hasAttribute('data-intro') || !curtain) { drop(); if (title) finished = showTitle(); return; }
   // data-reduced-motion is the resolved answer (prefs.js): a learner who asked for less motion gets none.
-  if (root.hasAttribute('data-reduced-motion')) { root.removeAttribute('data-intro'); return; }
+  if (root.hasAttribute('data-reduced-motion')) { drop(); root.removeAttribute('data-intro'); return; }
 
   let resolve;
   finished = new Promise((r) => { resolve = r; });
@@ -87,14 +95,19 @@ export function beginIntro() {
   for (const el of behind) el.setAttribute('aria-hidden', 'true');
   hushWorld(true);
 
-  const video = document.createElement('video');
-  video.className = 'intro__video';
-  video.src = VIDEO;
-  video.playsInline = true;
-  video.preload = 'auto';
-  video.setAttribute('aria-hidden', 'true');
-  const p = feedbackPrefs();
-  const level = p.music ? p.musicVolume : 0;
+  const video = early ?? document.createElement('video');
+  if (!early) {
+    video.className = 'intro__video';
+    // A transparent poster: without it Android's WebView shows a grey play button until the first frame (it looked like an ad loading).
+    video.poster = BLANK;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.setAttribute('aria-hidden', 'true');
+    video.src = VIDEO;
+  }
+  // Seen only once a frame is actually playing (intro.css), so nothing but the curtain's dark shows before it.
+  const shown = () => video.classList.add('is-playing');
+  if (!video.paused && video.currentTime > 0) shown(); else video.addEventListener('playing', shown, { once: true });
   video.muted = level <= 0;
   video.volume = Math.min(1, Math.max(0, level));
 
@@ -128,12 +141,15 @@ export function beginIntro() {
   try {
     skip.addEventListener('click', finish);
     video.addEventListener('ended', finish);
+    // Android's WebView can sit on the last frame without ever firing 'ended' (it froze there for a second and a half).
+    video.addEventListener('timeupdate', () => { if (video.duration && video.currentTime >= video.duration - 0.15) finish(); });
     video.addEventListener('error', finish);
-    curtain.replaceChildren(video, skip);
+    if (video.ended || video.error) { finish(); return; }
+    if (early) curtain.append(skip); else curtain.replaceChildren(video, skip);
     timers.push(setTimeout(() => { if (video.paused || video.currentTime === 0) finish(); }, START_BY_MS));
     timers.push(setTimeout(finish, LONGEST_MS));
     // A browser that refuses sound before a tap still plays the picture.
-    video.play().catch(() => { video.muted = true; return video.play(); }).catch(finish);
+    if (video.paused) video.play().catch(() => { video.muted = true; return video.play(); }).catch(finish);
     skip.focus({ preventScroll: true });
   } catch { finish(); }
 }

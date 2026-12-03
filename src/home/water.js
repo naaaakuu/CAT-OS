@@ -21,7 +21,10 @@ export const REACHES = [
 
 const TAU = Math.PI * 2;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+/* Every canvas here stays on the CPU (willReadFrequently). The reaches are small, so Chrome keeps their
+   surfaces on the CPU anyway, and drawing a GPU canvas into a CPU one waits for the GPU to read it back:
+   ~150 times a reach, every frame (3.26.0). The GPU gets each surface once a frame, as an upload. */
+const canvasOf = (w, h) => { const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) }); c.getContext('2d', { willReadFrequently: true }); return c; };
 
 function along(reach, distance, lane = 0) {
   let d = clamp(distance, 0, reach.length - 0.001);
@@ -34,27 +37,31 @@ function along(reach, distance, lane = 0) {
 }
 
 /** The water tile's bright glints only, as white on transparent (read once). */
-function glintsOf(tile) {
+function glintsOf(tile, light = null) {
   const N = 256, c = canvasOf(N, N), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(tile, 0, 0, N, N);
   const px = g.getImageData(0, 0, N, N), d = px.data;
   for (let i = 0; i < d.length; i += 4) {
     const L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
     d[i + 3] = Math.round(255 * clamp((L - 170) / 70, 0, 1) ** 1.4);
-    d[i] = 255; d[i + 1] = 252; d[i + 2] = 236;
+    d[i] = 255 * (light?.[0] ?? 1); d[i + 1] = 252 * (light?.[1] ?? 1); d[i + 2] = 236 * (light?.[2] ?? 1);
   }
   g.putImageData(px, 0, 0);
   return c;
 }
 
-function prepare(img, spec, index) {
+/** `lit` is the painting as it looks this hour (the refraction's source); the water mask is always read from the plain painting. */
+function prepare(img, spec, index, lit = img) {
   const [x, y, w, h] = spec.box;
-  const source = canvasOf(w, h), mask = canvasOf(w, h), surface = canvasOf(w / 2, h / 2);
+  // `read` is read once for the mask and dropped; `source` is what the frame loop refracts.
+  const read = canvasOf(w, h), source = canvasOf(w, h), mask = canvasOf(w, h), surface = canvasOf(w / 2, h / 2);
   surface.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-  const sg = source.getContext('2d', { willReadFrequently: true });
+  const rg = read.getContext('2d', { willReadFrequently: true });
   const sx = (img.naturalWidth || img.width) / MAP.w, sy = (img.naturalHeight || img.height) / MAP.h;
-  sg.drawImage(img, x * sx, y * sy, w * sx, h * sy, 0, 0, w, h);
-  const mg = mask.getContext('2d'), pixels = sg.getImageData(0, 0, w, h);
+  rg.drawImage(img, x * sx, y * sy, w * sx, h * sy, 0, 0, w, h);
+  const mg = mask.getContext('2d'), pixels = rg.getImageData(0, 0, w, h);
+  read.width = read.height = 1;
+  relight({ box: spec.box, source }, lit);
   // Water is blue, land and rock are warm or grey. Read once, never in the frame loop.
   for (let i = 0; i < pixels.data.length; i += 4) {
     const r = pixels.data[i], g = pixels.data[i + 1], b = pixels.data[i + 2];
@@ -78,8 +85,28 @@ function prepare(img, spec, index) {
     length: segments.reduce((sum, s) => sum + s.length, 0), flecks };
 }
 
-export function createWater(map, { reduced = false, images = null } = {}) {
-  const noop = { paint() {}, ripple() {}, setSource() {}, destroy() {} };
+/** Redraw what a reach refracts from another picture of the terrain (its mask stays). */
+function relight(reach, src) {
+  const [x, y, w, h] = reach.box, g = reach.source.getContext('2d');
+  const sx = (src.naturalWidth || src.width) / MAP.w, sy = (src.naturalHeight || src.height) / MAP.h;
+  g.clearRect(0, 0, w, h);
+  g.drawImage(src, x * sx, y * sy, w * sx, h * sy, 0, 0, w, h);
+}
+
+/** A copy of an atlas with the hour's multiply in it (alpha kept). */
+function tintedCopy(src, light) {
+  const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height, c = canvasOf(w, h), g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgb(${Math.round(light[0] * 255)},${Math.round(light[1] * 255)},${Math.round(light[2] * 255)})`;
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(src, 0, 0);
+  return c;
+}
+
+export function createWater(map, { reduced = false, images = null, lite = false } = {}) {
+  const noop = { paint() {}, ripple() {}, setSource() {}, setLight() {}, destroy() {} };
   const img = map.querySelector('.cw-art');
   if (reduced || !img) return noop;
   const layer = document.createElement('div');
@@ -87,23 +114,27 @@ export function createWater(map, { reduced = false, images = null } = {}) {
   // Over the terrain, under the shadows, bridges and houses.
   img.after(layer);
   let reaches = [], disposed = false, last = -Infinity, clock = 0, glints = null, pattern = null;
+  // The hour's light (scenery.js lightOf): the painting it refracts already has it; glints, flecks, rings and falls take it here.
+  let light = null, lit = null, tone = (r, g, b) => `${r},${g},${b}`, fallsImg = null, fxImg = null;
   const ripples = [];
   const falls = FALLS.map(([x, top, w, h]) => ({ x, top, w, h, reach: REACHES.findIndex((r) => x >= r.box[0] && x <= r.box[0] + r.box[2] && top >= r.box[1] && top <= r.box[1] + r.box[3]) }));
   const from = (src) => {
     if (disposed) return;
-    const next = REACHES.map((s, i) => prepare(src, s, i));
+    const next = REACHES.map((s, i) => prepare(src, s, i, lit ?? src));
     for (const r of reaches) r.surface.remove();
     reaches = next;
     layer.append(...reaches.map((r) => r.surface));
     layer.dataset.ready = 'true';
   };
-  img.decode().then(() => { if (!reaches.length) from(img); }).catch(() => { layer.remove(); });
+  // The painting as a CPU copy (scenery.js toCpu) when there is one: the <img> may live on the GPU.
+  const plain = () => images?.terrain ?? img;
+  img.decode().then(() => { if (!reaches.length) from(plain()); }).catch(() => { layer.remove(); });
 
   return {
     paint(ms, weather = '', view = null) {
       clock = ms / 1000;
       // Water runs at about 24 fps; friends and the camera keep the display's rate.
-      if (!reaches.length || ms - last < (view?.s < 0.7 ? 80 : 40)) return;
+      if (!reaches.length || ms - last < (lite ? 110 : view?.s < 0.7 ? 80 : 40)) return;
       last = ms;
       const time = clock * (weather === 'rain' ? 1.3 : 1);
       while (ripples.length && clock - ripples[0].time > 2.4) ripples.shift();
@@ -120,7 +151,7 @@ export function createWater(map, { reduced = false, images = null } = {}) {
           c.drawImage(reach.source, 0, sy, w, Math.min(3, h - row), dx, row, w, Math.min(3, h - row));
         }
         // The tile's sun glints, two layers drifting downstream at different speeds.
-        if (!glints && images?.water) glints = glintsOf(images.water);
+        if (!glints && images?.water) glints = glintsOf(images.water, light);
         if (glints) {
           if (!pattern) pattern = c.createPattern(glints, 'repeat');
           const [ux, uy] = reach.dir, k = 0.34;
@@ -137,7 +168,7 @@ export function createWater(map, { reduced = false, images = null } = {}) {
           const lane = f.lane + Math.sin(time * 1.5 + f.phase * TAU) * 2;
           const a = along(reach, distance, lane), b = along(reach, distance + f.size, lane);
           const fade = Math.min(1, distance / 16, (reach.length - distance) / 16);
-          c.strokeStyle = `rgba(222,249,246,${f.alpha * fade})`; c.lineWidth = 1.4;
+          c.strokeStyle = `rgba(${tone(222, 249, 246)},${f.alpha * fade})`; c.lineWidth = 1.4;
           c.beginPath(); c.moveTo(a[0] - x, a[1] - y);
           c.quadraticCurveTo((a[0] + b[0]) / 2 - x + 2, (a[1] + b[1]) / 2 - y - 2, b[0] - x, b[1] - y); c.stroke();
         }
@@ -149,24 +180,26 @@ export function createWater(map, { reduced = false, images = null } = {}) {
           for (let j = 0; j < 2; j += 1) {
             const age = r.age - j * 0.17;
             if (age <= 0 || age >= 1) continue;
-            c.strokeStyle = `rgba(232,250,244,${(1 - age) * 0.5})`; c.lineWidth = 1.1;
+            c.strokeStyle = `rgba(${tone(232, 250, 244)},${(1 - age) * 0.5})`; c.lineWidth = 1.1;
             c.beginPath(); c.ellipse(r.x - x, r.y - y, 3 + age * 20, 1 + age * 6, 0, 0, TAU); c.stroke();
           }
         }
         c.globalCompositeOperation = 'destination-in'; c.drawImage(reach.mask, 0, 0);
         c.globalCompositeOperation = 'source-over';
         // The falls and their foam ride over the rocks, so they are not masked.
-        if (images?.falls) {
+        if (images?.falls && !fallsImg) fallsImg = light ? tintedCopy(images.falls, light) : images.falls;
+        if (images?.fx && !fxImg) fxImg = light ? tintedCopy(images.fx, light) : images.fx;
+        if (fallsImg) {
           const frame = Math.floor(time * 10) % 4;
           for (const [i, f] of falls.entries()) {
             if (f.reach !== ri) continue;
             const [fx, fy, fw, fh] = CELLS.falls[(frame + i) % 4];
             c.globalAlpha = 0.82;
-            c.drawImage(images.falls, fx, fy, fw, fh * 0.86, f.x - f.w / 2 - x, f.top - y, f.w, f.h);
-            if (images.fx) {
+            c.drawImage(fallsImg, fx, fy, fw, fh * 0.86, f.x - f.w / 2 - x, f.top - y, f.w, f.h);
+            if (fxImg) {
               const [qx, qy, qw, qh] = CELLS.fx.foam, fw2 = f.w * 1.5, drift = Math.sin(time * 1.3 + i) * 1.5;
               c.globalAlpha = 0.55 + 0.2 * Math.sin(time * 2.1 + i);
-              c.drawImage(images.fx, qx, qy, qw, qh, f.x - fw2 / 2 - x + drift, f.top + f.h - fw2 * 0.18 - y, fw2, fw2 * qh / qw);
+              c.drawImage(fxImg, qx, qy, qw, qh, f.x - fw2 / 2 - x + drift, f.top + f.h - fw2 * 0.18 - y, fw2, fw2 * qh / qw);
             }
             c.globalAlpha = 1;
           }
@@ -180,6 +213,14 @@ export function createWater(map, { reduced = false, images = null } = {}) {
     },
     /** Cut the water again from another picture of the terrain. */
     setSource(src) { try { from(src); } catch { /* keep the old water */ } },
+    /** The hour's light changed: `painting` is the terrain as it now looks (the mask still comes from the plain one). */
+    setLight(next, painting) {
+      light = next; lit = next ? painting : null;
+      tone = next ? (r, g, b) => `${Math.round(r * next[0])},${Math.round(g * next[1])},${Math.round(b * next[2])}` : (r, g, b) => `${r},${g},${b}`;
+      glints = null; pattern = null; fallsImg = null; fxImg = null; last = -Infinity;
+      // The mask is read once; a new hour only redraws what each reach refracts.
+      for (const r of reaches) relight(r, lit ?? plain());
+    },
     destroy() { disposed = true; reaches = []; ripples.length = 0; layer.remove(); },
   };
 }

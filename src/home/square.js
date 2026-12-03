@@ -117,7 +117,8 @@ function lane(g, pts, rand) {
  * world px. Lies flat under every friend and under the hour's tint.
  */
 export function paintSquareGround(k = 2) {
-  const B = SQUARE_BOX, c = canvasOf(B.w * k, B.h * k), g = c.getContext('2d');
+  // On the CPU: scenery.js copies and re-lights it, and a GPU canvas read back stalls a busy phone for seconds.
+  const B = SQUARE_BOX, c = canvasOf(B.w * k, B.h * k), g = c.getContext('2d', { willReadFrequently: true });
   g.scale(k, k); g.translate(-B.x, -B.y);
   g.lineJoin = 'round'; g.lineCap = 'round';
   const rand = rng('village-square');

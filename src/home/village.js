@@ -52,6 +52,21 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
 
+/**
+ * A phone with less than 8 GB (Chrome reports 4 or less) gets the light village: the same painting,
+ * friends, houses and river, without the purely decorative motion (oaks swaying, cloud shadows, the sun's
+ * sweep) and with fewer redraws a second. 3.26.0: on ordinary Android phones the full village ran out of
+ * GPU memory and the map kept vanishing and redrawing. 'catos:lite' = 'on' / 'off' overrides.
+ */
+export function liteVillage() {
+  let pref = null;
+  try { pref = localStorage.getItem('catos:lite'); } catch { /* no storage */ }
+  if (pref === 'on') return true;
+  if (pref === 'off') return false;
+  const mem = Number(navigator.deviceMemory) || 0, cores = Number(navigator.hardwareConcurrency) || 0;
+  return (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4);
+}
+
 export async function renderVillageHome(outlet, ctx) {
   const { storage } = ctx;
   const arrivedAt = location.hash;
@@ -82,11 +97,12 @@ export async function renderVillageHome(outlet, ctx) {
   let pets = state.pets ?? derivePets(state, world.records, world.content, state.now);
   const atmo = state.atmo;
   const reduced = motionReduced();
+  const lite = liteVillage();
   const name = valleyName(valley);
   const firstVisit = !valley.awakened_at;
 
   outlet.innerHTML = `
-    <section class="cw" data-hour="${atmo.hour}" data-weather="${atmo.weather}" data-season="${atmo.season}" aria-label="Your village">
+    <section class="cw" data-hour="${atmo.hour}" data-weather="${atmo.weather}" data-season="${atmo.season}"${lite ? ' data-lite' : ''} aria-label="Your village">
       <h1 class="sr-only">${escapeHTML(name)}: your village</h1>
       <p class="sr-only" aria-live="polite" data-said></p>
       <div class="cw-viewport" tabindex="0" role="group" aria-label="The village. Drag or use the arrow keys to look around; Tab to visit a friend or a building.">
@@ -146,6 +162,34 @@ export async function renderVillageHome(outlet, ctx) {
   /* Closer than the full height only while walking into a house (enterRoom) or coming back out of one. */
   const DOOR_ZOOM = 3.4;
   const foliage = root.querySelector('.cw-foliage');
+  /* The corner leaves take the hour's colour as a baked picture, not a CSS filter: the compositor redraws a
+     filter every frame, and on a phone the leaves' alone doubled the GPU's work (3.26.0). Where a canvas
+     cannot filter, home.css keeps the CSS one. */
+  const FOLIAGE_F = { dusk: 'brightness(0.8) sepia(0.2)', night: 'brightness(0.42) saturate(0.7) hue-rotate(12deg)' };
+  let foliageUrl = null, foliageHour = null;
+  const lightFoliage = (hour) => {
+    if (hour === foliageHour) return;
+    foliageHour = hour;
+    const cells = foliage.querySelectorAll('i'), f = FOLIAGE_F[hour];
+    const show = (url) => {
+      if (foliageUrl) URL.revokeObjectURL(foliageUrl);
+      foliageUrl = url;
+      for (const el of cells) el.style.backgroundImage = `url(${url ?? ART_FILES.foliage})`;
+      foliage.setAttribute('data-baked', '');
+    };
+    if (!f) { show(null); return; }
+    foliage.removeAttribute('data-baked');
+    const img = new Image();
+    img.src = ART_FILES.foliage;
+    img.decode().then(() => {
+      if (disposed || foliageHour !== hour) return;
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext('2d', { willReadFrequently: true }); // on the CPU: toBlob reads it back
+      if (!('filter' in g)) return;
+      g.filter = f; g.drawImage(img, 0, 0);
+      c.toBlob((b) => { if (b && !disposed && foliageHour === hour) show(URL.createObjectURL(b)); }, 'image/webp', 0.9);
+    }).catch(() => { /* the CSS filter stays */ });
+  };
   const apply = () => {
     zoom = clamp(zoom, 1, DOOR_ZOOM);
     s = base * zoom;
@@ -159,9 +203,11 @@ export async function renderVillageHome(outlet, ctx) {
     foliage.style.transform = `translate3d(${clamp(-(cam.x - MAP.w / 2) * s * 0.03, -14, 14).toFixed(1)}px,0,0)`;
     onCamera();
   };
+  let platesDirty = true;
   const layout = () => {
     vw = viewport.clientWidth || window.innerWidth; vh = viewport.clientHeight || window.innerHeight;
     base = vh / MAP.h; // the whole height of the valley, top to bottom, on every screen
+    platesDirty = true; // the plates and the top bar are measured again (keepPlates)
     apply();
   };
   /** Glide to a world point (and, if asked, to a closeness `zoomTo`). `inout` eases both ends, for the push in to a door. */
@@ -251,9 +297,10 @@ export async function renderVillageHome(outlet, ctx) {
   /* ---------------- Life ---------------- */
   /* The valley's pieces (scenery.js): shadows, bridges, the eight houses (each cut at its ground line so friends walk behind its walls) and the oaks.
      What each house has grown (houses.js) and its moving parts (mechanisms.js) draw on the house's own canvas. */
-  const scene = mountScene(map, { reduced });
-  const houses = createHouseLife({ reduced, stages: pets.houses, scene, scale });
-  const life = createLife(root, { pets, atmo, reduced, houses, memory: store, images: scene.images, view: () => ({ x: cam.x - vw / 2 / s, y: cam.y - vh / 2 / s, w: vw / s, h: vh / s, s }) });
+  const scene = mountScene(map, { reduced, lite });
+  const houses = createHouseLife({ reduced, lite, stages: pets.houses, scene, scale });
+  const life = createLife(root, { pets, atmo, reduced, lite, houses, memory: store, images: scene.images, view: () => ({ x: cam.x - vw / 2 / s, y: cam.y - vh / 2 / s, w: vw / s, h: vh / s, s }) });
+  scene.onLight((light, painting) => life.setLight(light, painting));
   // For the browser gates: put the camera somewhere, find a friend, show the houses at given stages (looks only; nothing is saved).
   root.__village = {
     look: (x, y) => panTo(x, y ?? cam.y, { ms: 0 }), positionOf: (id) => life.positionOf(id), party: (id, o) => life.party(id, o), callOn: (id) => life.callOn(id),
@@ -272,14 +319,27 @@ export async function renderVillageHome(outlet, ctx) {
   const glowEls = [...root.querySelectorAll('.cw-glow')].map((el) => ({ el, x: parseFloat(el.style.left), y: parseFloat(el.style.top), off: false }));
   /* Subject plates stay readable: one half off the screen's edge, or under the top bar, slides back in (only while its house is near). */
   const plates = [...root.querySelectorAll('.cw-plate')].map((el) => ({ el, at: SIGNS[el.dataset.spot], w: 0, h: 0, dx: 0, dy: 0 }));
+  /* The top bar's buttons as they really stand (measured, not guessed: a plate used to tuck under the tour
+     chip, owner 2026-12-04). Measured again on a resize and once the fonts have loaded, with the plates' sizes. */
+  let hudBoxes = [];
+  const measureHud = () => {
+    const vt = viewport.getBoundingClientRect().top;
+    hudBoxes = [...root.querySelectorAll('.cw-hud button, .cw-hud a')].map((el) => el.getBoundingClientRect()).filter((r) => r.height)
+      .map((r) => ({ left: r.left, right: r.right, bottom: r.bottom - vt }));
+  };
+  document.fonts?.ready.then(() => { if (!disposed) { platesDirty = true; keepPlates(); } });
   const keepPlates = () => {
+    if (platesDirty) { platesDirty = false; measureHud(); for (const p of plates) p.w = 0; }
     for (const p of plates) {
       if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
       const sx = vw / 2 + (p.at.x - cam.x) * s, sy = vh / 2 + (p.at.y - cam.y) * s;
       const near = sx > -p.w / 2 && sx < vw + p.w / 2 && sy > 0 && sy < vh;
       const dx = near ? clamp(sx, 8 + p.w / 2, vw - 8 - p.w / 2) - sx : 0;
-      // Clear of the top bar, and on the right of the tour chip under the settings button.
-      const top = sx + dx + p.w / 2 > vw - 120 ? 108 : 64, dy = near ? Math.max(0, top - (sy - p.h)) : 0;
+      // Clear of every top-bar button it would sit under.
+      const x0 = sx + dx - p.w / 2, x1 = sx + dx + p.w / 2;
+      let top = 8;
+      for (const r of hudBoxes) if (x0 < r.right + 6 && x1 > r.left - 6) top = Math.max(top, r.bottom + 6);
+      const dy = near ? Math.max(0, top - (sy - p.h)) : 0;
       if (Math.abs(dx - p.dx) > 0.5 || Math.abs(dy - p.dy) > 0.5) {
         p.dx = dx; p.dy = dy;
         p.el.style.setProperty('--dx', `${(dx / s).toFixed(1)}px`); p.el.style.setProperty('--dy', `${(dy / s).toFixed(1)}px`);
@@ -295,7 +355,7 @@ export async function renderVillageHome(outlet, ctx) {
   };
   /* Each house body is baked for its stage and the hour (scenery.js): the colour, dark or lit windows, the hour's light. */
   let shownStages = null;
-  const bake = (stages) => scene.setLook(stages, root.dataset.hour, root.dataset.weather).then(() => { if (!disposed) shownStages = JSON.stringify(stages ?? {}); }, (err) => console.error('[CAT OS] the village could not bake its houses', err));
+  const bake = (stages) => (lightFoliage(root.dataset.hour), scene.setLook(stages, root.dataset.hour, root.dataset.weather).then(() => { if (!disposed) shownStages = JSON.stringify(stages ?? {}); }, (err) => console.error('[CAT OS] the village could not bake its houses', err)));
   /** A house's own lamps light at stage 1 and its windows at stage 2; the village's lamps always burn. */
   const lightHouses = (stages) => {
     for (const el of root.querySelectorAll('.cw-glow[data-house]')) el.classList.toggle('is-off', (stages?.[el.dataset.house] ?? 0) < (el.classList.contains('cw-glow--lamp') ? 1 : 2));

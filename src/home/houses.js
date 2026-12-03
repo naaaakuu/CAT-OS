@@ -159,7 +159,7 @@ const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
  * @returns {{ setStages(s), draw(g, now, dt, rect, env), stageOf(id), chimneys(): Array<{x,y}>, burst(id) }}
  *   env: { dark, night, hour, weather, tint, flame } where tint is a CSS colour laid over plain (unlit) paint after dark
  */
-export function createHouseLife({ reduced = false, stages: initial = {}, scene = null, scale = () => 1 } = {}) {
+export function createHouseLife({ reduced = false, lite = false, stages: initial = {}, scene = null, scale = () => 1 } = {}) {
   let stages = { ...initial };
   const st = (id) => stageOf(stages, id);
   const R = rng('houses');
@@ -483,7 +483,8 @@ export function createHouseLife({ reduced = false, stages: initial = {}, scene =
         // A house still asleep has nothing moving (the camp's fire always burns): drawn once per look. Awake: 25 times a second.
         const still = reduced || (stage === 0 && id !== 'toffee');
         // Seen from far off (the whole valley on a phone) a house is small: 12 redraws a second are plenty.
-        if (key === s.key && (still || now - s.drawn < (scale() < 0.7 ? 80 : 40))) continue;
+        // A light phone (village.js liteVillage): 8 a second; every redraw is a texture upload.
+        if (key === s.key && (still || now - s.drawn < (lite ? 125 : scale() < 0.7 ? 80 : 40))) continue;
         s.drawn = now; s.key = key;
         const { box } = H, c = H.parts, cw = Math.round(box.w * K), ch = Math.round(box.h * K);
         if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }

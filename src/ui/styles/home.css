@@ -50,7 +50,7 @@
 .cw-viewport:focus-visible { box-shadow: inset 0 0 0 3px var(--honey); }
 .cw-viewport.is-dragging { cursor: grabbing; }
 .cw-map { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; contain: layout style; }
-.cw-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.cw-art, .cw-art-lit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
 /* The valley's pieces (src/home/scenery.js). .cw-scene makes no stacking context of its own: its houses (z-index = ground y) and
    oaks (z-index = root y) sort with the friends (z-index = foot y). Each house is cut at its ground line; its parts canvas sits just in front. */
 .cw-shadows, .cw-scene { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -63,12 +63,20 @@
 @keyframes cw-oak { from { transform: rotate(-.5deg) skewX(-.4deg); } to { transform: rotate(.5deg) skewX(.4deg); } }
 @media (prefers-reduced-motion: reduce) { .cw-tree__canopy { animation: none; } }
 html[data-reduced-motion] .cw-tree__canopy { animation: none; }
+/* The light village (village.js liteVillage, or a device life.js saw struggling): no decorative motion that keeps the compositor busy. */
+.cw[data-lite] .cw-tree__canopy { animation: none; will-change: auto; }
+.cw[data-lite] .cw-clouds, .cw[data-lite] .cw-sunlight { display: none; }
+.cw[data-lite] .cw-glow::before { animation: none; }
+/* Every CSS filter on a moving friend is redone every frame: a light phone draws them plain. */
+.cw[data-lite] .pet:not(:focus-visible) .pet-sprite, .cw[data-lite] .prop, .cw[data-lite] .gear > i { filter: none; transition: none; }
 /* The leaves at the screen's corners: nearer than the valley, drifting a little against the camera (village.js apply). */
 .cw-foliage { position: absolute; inset: -16px; pointer-events: none; z-index: 1; --fs: 0.42; transition: filter 2s; }
 .cw-foliage i { position: absolute; width: calc(var(--w) * var(--fs) * 1px); height: calc(var(--h) * var(--fs) * 1px); background-repeat: no-repeat; background-size: calc(768px * var(--fs)) calc(1024px * var(--fs)); background-position: calc(var(--x) * var(--fs) * -1) calc(var(--y) * var(--fs) * -1); }
 .cw-foliage__tl { left: 0; top: 0; } .cw-foliage__tr { right: 0; top: 0; } .cw-foliage__bl { left: 0; bottom: 0; } .cw-foliage__br { right: 0; bottom: 0; }
 .cw[data-hour="dusk"] .cw-foliage { filter: brightness(0.8) sepia(0.2); }
 .cw[data-hour="night"] .cw-foliage { filter: brightness(0.42) saturate(0.7) hue-rotate(12deg); }
+/* village.js lightFoliage baked the hour's colour into the picture: no filter for the compositor to redo every frame. */
+.cw-foliage[data-baked] { filter: none; transition: none; }
 @media (min-width: 700px) { .cw-foliage { --fs: 0.6; } }
 .cw-map > * { position: absolute; }
 .cw-water, .cw-sunlight, .cw-tint, .cw-glows, .cw-clouds, .cw-treasures, .cw-life, .cw-spots, .cw-pets, .cw-plates, .cw-says { left: 0; top: 0; width: 100%; height: 100%; }
@@ -90,16 +98,12 @@ html[data-reduced-motion] .cw-tree__canopy { animation: none; }
 .cw-pets { pointer-events: none; }
 .cw-map::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 95px rgba(28, 40, 30, 0.24); }
 
-/* The light of the hour: a wash over the painting, and the lamps and
-   windows coming up as it darkens. */
-.cw-tint { mix-blend-mode: multiply; background: transparent; transition: background-color 2s; }
-.cw[data-hour="dawn"] .cw-tint { background: rgba(246, 196, 186, 0.5); }
-.cw[data-hour="morning"] .cw-tint { background: rgba(222, 236, 248, 0.32); }
-.cw[data-hour="dusk"] .cw-tint { background: rgba(244, 150, 104, 0.62); }
-.cw[data-hour="dusk"] .cw-map::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, rgba(120, 90, 160, 0.22), rgba(255, 170, 110, 0) 55%); mix-blend-mode: multiply; }
-.cw[data-hour="night"] .cw-tint { background: rgba(46, 60, 112, 0.8); }
-.cw[data-weather="rain"] .cw-tint { background-color: rgba(150, 165, 180, 0.42); }
-.cw[data-weather="rain"][data-hour="night"] .cw-tint { background: rgba(40, 52, 96, 0.84); }
+/* The light of the hour is baked into the painting, the cobbles, the shadows, the river and every
+   sprite (scenery.js tintInto, lightOf). It used to be a mix-blend-mode: multiply wash here; a blend
+   mode over the moving river makes the compositor re-blend the whole valley every frame, and on
+   ordinary phones the map flickered in and out (3.26.0). No blend modes over the valley. */
+.cw-tint { display: none; }
+.cw[data-hour="dusk"] .cw-map::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, rgba(52, 30, 84, 0.13), rgba(80, 40, 30, 0) 55%); }
 .cw[data-weather="fog"] .cw-map::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(180deg, rgba(235, 238, 240, 0.4), rgba(235, 238, 240, 0.12) 60%, rgba(235, 238, 240, 0.3)); }
 
 /* Every painted lamp and lantern breathes a warm halo: faint by day, full
@@ -228,6 +232,9 @@ html[data-reduced-motion] .cw-tree__canopy { animation: none; }
   animation: cw-pop-in 0.22s var(--ease-out);
 }
 .pet-bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+/* Under the top bar there is no room above the friend (life.js paintPet): the bubble opens below its feet, the tail pointing up. */
+.pet-bubble.is-below { bottom: auto; top: 10px; transform-origin: 50% 0; }
+.pet-bubble.is-below::after { bottom: auto; top: -6px; }
 .pet-bubble[hidden] { display: none; }
 .pet-bubble.is-out { opacity: 0; transition: opacity 0.25s; }
 .pet-bubble__tap { display: block; margin-top: 3px; font: 600 10px/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-ink-3); }
@@ -312,7 +319,7 @@ html[data-reduced-motion] .cw-tree__canopy { animation: none; }
 @keyframes cw-swing { 0%, 100% { rotate: -7deg; } 50% { rotate: 7deg; } }
 @keyframes cw-kite { 0%, 100% { translate: 0 0; rotate: -4deg; } 50% { translate: 10px -8px; rotate: 5deg; } }
 @keyframes cw-tail { to { transform: skewX(12deg); } }
-.cw-treasure__glow { position: absolute; left: 50%; top: 55%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; mix-blend-mode: screen; opacity: 0; background: radial-gradient(circle, rgba(255, 200, 120, 0.85), rgba(255, 160, 80, 0) 68%); transition: opacity 2s; }
+.cw-treasure__glow { position: absolute; left: 50%; top: 55%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgba(255, 210, 140, 0.6), rgba(255, 160, 80, 0) 68%); transition: opacity 2s; }
 .cw-treasure--fireflies .cw-treasure__glow { width: 70px; height: 70px; margin: -35px 0 0 -35px; background: radial-gradient(circle, rgba(220, 255, 140, 0.8), rgba(200, 255, 120, 0) 68%); }
 .cw[data-hour="dusk"] .cw-treasure__glow { opacity: 0.6; }
 .cw[data-hour="night"] .cw-treasure__glow { opacity: 1; }
@@ -327,9 +334,9 @@ html[data-reduced-motion] .cw-tree__canopy { animation: none; }
 .cw-hud__left, .cw-hud__right { display: flex; gap: 8px; min-width: 0; }
 .cw-chip, .cw-round, .cw-side {
   border: 1px solid color-mix(in srgb, var(--color-line-strong) 70%, transparent);
-  background: color-mix(in srgb, var(--color-surface) 94%, transparent); color: var(--color-ink);
+  /* Nearly opaque and no backdrop blur: a blur over the moving valley is redone every frame (3.26.0). */
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent); color: var(--color-ink);
   box-shadow: 0 6px 20px rgba(30, 24, 12, 0.22), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .cw-chip { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 13px 4px 7px; border-radius: 999px; }
 .cw-chip b { font: 750 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
