@@ -4,6 +4,13 @@
 > Versions here are app releases; they map onto the capability milestones in
 > `PROJECT_ROADMAP.md` (0.x releases build toward Roadmap V1.0).
 
+## 3.25.0: Counting what matters (2026-12-03)
+
+Analytics saw screens, sign-ins and shares only, so it could not say whether anyone finished anything or ever asked for a video (28 days: 120 ad requests, 0 impressions).
+
+- New events: `activity_finish` {activity}, `video_lock`, `video_asked`, `video_result` {result}, `pro_buy_tap` {plan}, `pro_buy_result` {plan, result}. No answers, scores or timings leave the phone.
+- Privacy policy names the new counts.
+
 ## 3.24.0: A quieter front door (2026-11-30)
 
 The owner opened the app and found it messy: the title card looked machine-made, the house signs and speech bubbles filled the map, and a PLAY button that mixed every subject meant nobody had a reason to walk into a house.

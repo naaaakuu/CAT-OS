@@ -16,7 +16,7 @@
  * swaps in a three-second stand-in for the video.
  */
 
-import { NATIVE, ask, isPro } from '../native.js';
+import { NATIVE, ask, isPro, track } from '../native.js';
 import { escapeHTML } from '../utils/format.js';
 
 export const PASS_MIN = 20;
@@ -52,7 +52,9 @@ export function isUnlocked(key = null) {
 export async function unlockWithAd(key = null) {
   if (isUnlocked(key)) return true;
   let r = null;
+  track('video_asked');
   try { r = await provider().showRewarded(key ?? 'why'); } catch { r = null; }
+  track('video_result', { result: r?.rewarded === true ? 'watched' : r?.reason ?? 'unavailable' });
   if (r && r.rewarded !== true && r.reason !== 'unavailable') return false;
   set(PASS_KEY, String(Date.now() + PASS_MIN * 60_000));
   if (key !== null) set(KEY, JSON.stringify([...remembered().add(key)]));
@@ -76,6 +78,7 @@ const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"
 /** The lock: what is behind it, one Watch button, and the way to never see it again. */
 export function lockCard({ key = '', title = 'The full explanation', text = 'Why your pick tempted you, why the answer holds, and every other option taken apart.' } = {}) {
   const n = Number(get(SEEN) ?? 0);
+  track('video_lock');
   return `
     <div class="why-lock__card">
       <p class="why-lock__title">${escapeHTML(title)}</p>

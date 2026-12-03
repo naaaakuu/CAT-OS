@@ -52,7 +52,7 @@ window.addEventListener('unhandledrejection', (e) => {
 /* Storage + theme                                                    */
 /* ------------------------------------------------------------------ */
 
-const APP_VERSION = '3.24.0'; // keep in step with CHANGELOG.md and android/app/build.gradle versionName
+const APP_VERSION = '3.25.0'; // keep in step with CHANGELOG.md and android/app/build.gradle versionName
 
 const storage = new IndexedDBAdapter();
 
@@ -208,6 +208,15 @@ async function boot() {
     const seen = () => track('screen_view', { screen_name: location.hash.split('?')[0].replace(/^#\/?/, '').split('/').slice(0, 2).join('/') || 'world' });
     seen();
     window.addEventListener('hashchange', seen);
+    /* activity_finish for every activity saved just now: which one only, never
+       answers or timings (privacy.html). A duel's own moves belong to the duel,
+       and records older than an hour are a restore, not play. */
+    const put = storage.put.bind(storage);
+    storage.put = async (store, record) => {
+      const key = await put(store, record);
+      if (!record?.in_duel && Date.now() - Date.parse(record?.finished_at) < 3_600_000) track('activity_finish', { activity: record.module ?? 'rc' });
+      return key;
+    };
     import('./shell/account.js').then((m) => m.keepBackedUp(storage)).catch(() => { /* no cloud save this session */ });
     import('./shell/reminders.js').then((m) => m.watchReminders(storage)).catch(() => { /* no reminders this session */ });
   }

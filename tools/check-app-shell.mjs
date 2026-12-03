@@ -101,6 +101,7 @@ try {
   await setFake({ online: true, closeAd: true });
   await b.evaluate(`document.querySelector('[data-why-open]').click(); 1`);
   check(await until(`(document.querySelector('.why-lock__said')?.textContent || '').includes('did not finish')`, 3000), 'app: a video closed early leaves it locked and says so');
+  check(await b.evaluate(`['video_lock', 'video_asked'].every((e) => window.__events.some(([n]) => n === e)) && window.__events.some(([n, p]) => n === 'video_result' && p.result === 'closed')`), 'analytics: the lock, the tap and a closed video are counted');
 
   await setFake({ online: true });
   await b.evaluate(`document.querySelector('[data-why-open]').click(); 1`);
@@ -180,6 +181,21 @@ try {
   check(await b.evaluate(`document.querySelector('[data-tag="catos_pro_yearly"]')?.textContent === 'Save 58%'`), 'Pro screen: the yearly badge shows what it saves against twelve months');
   check(await b.evaluate(`/renew automatically/i.test(document.querySelector('.pro__fine')?.textContent || '')`), 'Pro screen: the renewal terms are stated');
   check(await b.evaluate(`/no ads/i.test(document.querySelector('.pro__perks')?.textContent || '')`), 'Pro screen: "no ads" is the first thing Pro promises');
+
+  await b.evaluate(`document.querySelector('[data-buy="catos_pro_yearly"]').click(); 1`);
+  check(await until(`window.__events.some(([n, p]) => n === 'pro_buy_tap' && p.plan === 'catos_pro_yearly') && window.__events.some(([n, p]) => n === 'pro_buy_result' && p.result === 'cancelled')`, 3000), 'analytics: a Pro plan tap and its outcome are counted');
+
+  // ---- A passage read to the end is counted ----
+  await go('#/rc/session/rc-0001');
+  // A new learner's shelf is locked: take the page's own offer of the first open book.
+  await b.evaluate(`[...document.querySelectorAll('#view a, #view button')].find((e) => /Read Foundation book 1/.test(e.textContent))?.click(); 1`);
+  await wait(800);
+  await until(ready);
+  for (let i = 0; i < 60 && !await b.evaluate(`!!document.querySelector('.result')`); i++) {
+    await b.evaluate(`{ const q = (s) => document.querySelector(s); (q('#next') || q('#submit:not([disabled])') || q('#to-questions') || q('#begin'))?.click(); if (q('#submit:disabled')) q('cat-question-card button:not([disabled])')?.click(); } 1`);
+    await wait(200);
+  }
+  check(await until(`window.__events.some(([n, p]) => n === 'activity_finish' && p.activity === 'rc')`, 3000), 'analytics: a finished passage is counted');
 
   // ---- Reminders: nothing without a yes, and the plan reaches the phone ----
   await b.evaluate(`localStorage.removeItem('catos:reminder-denied'); (async () => { const { IndexedDBAdapter } = await import('/src/core/storage/indexeddb-adapter.js'); const s = new IndexedDBAdapter(); await s.init(); const at = new Date(Date.now() - 3600e3).toISOString(); await s.put('learning', { id: 'duel-remind', kind: 'duel', module: 'duel', arena: 1, muddle: 'smudge', friend: 'toffee', started_at: at, finished_at: at, won: true, rope: 100, best_combo: 3, laurels: 30, letter: null, answers: [], score: { correct: 5, total: 6, accuracy: 0.83 }, stars: 2 }); return true; })()`);

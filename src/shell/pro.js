@@ -9,7 +9,7 @@
  *   catos_pro_lifetime  one-time, Pro for good
  */
 
-import { NATIVE, ask, isPro, openExternal, PLAY_URL, PRIVACY_URL } from '../core/native.js';
+import { NATIVE, ask, isPro, openExternal, track, PLAY_URL, PRIVACY_URL } from '../core/native.js';
 import { petSprite, backdropStyle } from '../pets/sprite.js';
 import { escapeHTML } from '../core/utils/format.js';
 import { toast } from '../ui/components/cat-toast.js';
@@ -131,7 +131,9 @@ export async function renderPro(outlet) {
     if (!btn || btn.disabled) return;
     for (const b of outlet.querySelectorAll('[data-buy]')) b.disabled = true;
     said.textContent = 'Opening Google Play…';
+    track('pro_buy_tap', { plan: btn.dataset.buy });
     const res = await ask('buy', btn.dataset.buy);
+    track('pro_buy_result', { plan: btn.dataset.buy, result: res?.pro ? 'bought' : res?.reason ?? 'failed' });
     if (!outlet.isConnected) return;
     if (res?.pro) { cue('restore'); toast('Welcome to Pro. No more ads.', 'info', { mute: true }); renderPro(outlet); return; }
     for (const b of outlet.querySelectorAll('[data-buy]')) b.disabled = !byId.has(b.dataset.buy);
