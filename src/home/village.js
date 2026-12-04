@@ -29,7 +29,7 @@ import { PETS, PET_BY_ID, HOUSES, lineFor, petForPlace, stageTitle, stageGift, a
 import { MAP, HOMES, PLACES, SIGNS, NODES, LAMPS, WINDOWS, nearestNode, route } from '../pets/paths.js';
 import { petRig, petPortrait, petGear, petRing, petFigure, FRAME } from '../pets/sprite.js';
 import { ROOM_OF } from '../pets/next.js';
-import { duelsIn, nextBout, boutOf } from '../duel/model.js';
+import { duelsIn, nextBout, boutOf, BOUTS } from '../duel/model.js';
 import { pendingLetters } from '../duel/letters.js';
 import { laurelSVG } from '../duel/art.js';
 import { createLife, petSize } from './life.js';
@@ -40,7 +40,7 @@ import { deriveJourney } from '../pets/journey.js';
 import { keepsakeArt } from './journal-art.js';
 import { openModal, closeModal } from '../ui/modal.js';
 import { play, unlock, startMusic, startAmbience } from '../world/audio.js';
-import { whenIntroDone } from '../shell/intro.js';
+import { whenIntroDone, filmDone, villageReady } from '../shell/intro.js';
 import { motionReduced } from '../core/engagement/feedback.js';
 import { escapeHTML } from '../core/utils/format.js';
 import { hourWord, weatherWord, seasonWord } from '../world/engine/palette.js';
@@ -85,6 +85,10 @@ export async function renderVillageHome(outlet, ctx) {
     outlet.innerHTML = `<section class="cw cw--error"><h1>The village could not open</h1><p>Part of the village did not arrive. Your saved progress is still on this device.</p><button class="btn btn--primary" onclick="location.reload()">Try again</button></section>`;
     return;
   }
+  /* The opening film plays with nothing else on the page's thread (shell/intro.js): the records and the
+     pictures above load and decode off it, and everything that draws waits for the film to end, under the
+     CAT OS title card. */
+  await filmDone();
   // Left while the records loaded: do not start a village (its music, its
   // greeting, Toffee's hello) underneath whatever screen comes next.
   if (!outlet.isConnected || location.hash !== arrivedAt) return;
@@ -299,7 +303,7 @@ export async function renderVillageHome(outlet, ctx) {
      What each house has grown (houses.js) and its moving parts (mechanisms.js) draw on the house's own canvas. */
   const scene = mountScene(map, { reduced, lite });
   const houses = createHouseLife({ reduced, lite, stages: pets.houses, scene, scale });
-  const life = createLife(root, { pets, atmo, reduced, lite, houses, memory: store, images: scene.images, view: () => ({ x: cam.x - vw / 2 / s, y: cam.y - vh / 2 / s, w: vw / s, h: vh / s, s }) });
+  const life = createLife(root, { pets, atmo, reduced, lite, houses, memory: store, images: scene.images, startAt: firstVisit ? { toffee: GUIDE_NODE } : null, view: () => ({ x: cam.x - vw / 2 / s, y: cam.y - vh / 2 / s, w: vw / s, h: vh / s, s }) });
   scene.onLight((light, painting) => life.setLight(light, painting));
   // For the browser gates: put the camera somewhere, find a friend, show the houses at given stages (looks only; nothing is saved).
   root.__village = {
@@ -365,7 +369,15 @@ export async function renderVillageHome(outlet, ctx) {
   let lookStages = pets.houses;
   const showHouses = (stages) => { lookStages = stages; houses.setStages(stages); lightHouses(stages); life.housesChanged(); return bake(stages); };
   lightHouses(pets.houses);
-  bake(pets.houses);
+  window.__catosPerf?.mark('village-dom');
+  const baked = bake(pets.houses).then(() => window.__catosPerf?.mark('village-baked'));
+  /* The first view is complete when the painting has decoded and every house is drawn for its stage and the
+     hour (the exact bake; the quick picture is up at once and stands in after a wait). Then it has had two
+     frames to paint, and the title card may go (shell/intro.js villageReady). */
+  Promise.all([
+    root.querySelector('.cw-art').decode().catch(() => { /* drawn when it arrives */ }),
+    Promise.race([baked, new Promise((r) => { later(r, lite ? 4500 : 3000); })]),
+  ]).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => { if (!disposed) villageReady(); });
 
   const onScreen = (id, margin = 0) => {
     const at = life.positionOf(id), s = scale();
@@ -403,7 +415,7 @@ export async function renderVillageHome(outlet, ctx) {
      Tonight's Muddle lurks in the square by the notice board, where its poster
      is up; tap it to take it on. Beaten, it runs off and peeks out of the door
      of the house it is hiding in until a round in there catches it. */
-  let chase = null;
+  let chase = null, squareBout = null;
   const muddleEl = document.createElement('button');
   muddleEl.className = 'cw-muddle';
   muddleEl.hidden = true;
@@ -456,6 +468,7 @@ export async function renderVillageHome(outlet, ctx) {
     const playEl = root.querySelector('.cw-play');
     const allDuels = duelsIn(learning);
     const up = nextBout(allDuels, Date.now());
+    squareBout = allDuels.length ? up : BOUTS[0]; // the first duel is always the first Muddle (duel/screen.js)
     /* The button at the bottom is a door, not a mixed bag (owner, 2026-11-30: "no one will visit any home
        when you have a play option there"). It names one house, today's, and walks you into it. The duel
        lives where the Muddle is: in the square, by its playbill. A Muddle you beat runs into a house
@@ -478,7 +491,7 @@ export async function renderVillageHome(outlet, ctx) {
       el.classList.toggle('is-chase', el.dataset.spot === chase?.home);
       el.classList.toggle('is-next', el.dataset.spot === goId);
     }
-    showMuddle(chase ? { id: chase.bout.id, home: chase.home } : { id: up.id, home: null });
+    showMuddle(chase ? { id: chase.bout.id, home: chase.home } : { id: squareBout.id, home: null });
     postBill(up.id);
     const waiting = pendingLetters(learning, Date.now(), world.records?.sessions ?? []).length;
     const letterEl = root.querySelector('.cw-letter');
@@ -851,23 +864,55 @@ export async function renderVillageHome(outlet, ctx) {
     later(checkCatch, welcomed ? (reduced ? 1500 : 8200) : (reduced ? 300 : 1400));
   }
 
-  /* ---------------- First visit: one line from Toffee and the big button glows ----------------
-     The new player is in a duel a few seconds after opening the app. The other
-     friends are met where they live, one stop at a time, not in a slideshow. */
+  /* ---------------- First visit: Toffee is waiting in the square, beside the Muddle ----------------
+     The first minute is one thing to do, shown where it is done (3.27.0). The camera opens on the square;
+     Toffee, who pulls the rope with you in the first duel, says three short lines; a "Tap Smudge" invitation
+     sits under the Muddle from the moment the village shows. The Muddle can be tapped at any time (a line
+     never stands in the way), any tap moves the lines on, Skip ends them, and the welcome happens once:
+     valley.awakened_at is set as it starts, as it always was. A Muddle is learned by pulling against one. */
   if (firstVisit) {
-    root.classList.add('is-pointing');
     store.set('catos:met-gang', '1');
     saveValley(storage, { awakened_at: new Date().toISOString(), met_at: new Date().toISOString() }).then((v) => { valley = v; }, () => { /* the hello will repeat once */ });
+    panTo(MUDDLE_SQUARE.x, cam.y, { ms: 0 });
+    const name = squareBout?.name ?? 'the Muddle';
+    const invite = document.createElement('div');
+    invite.className = 'cw-invite';
+    invite.setAttribute('aria-hidden', 'true');
+    invite.innerHTML = `<span>Tap ${escapeHTML(name)}</span>`;
+    invite.style.left = `${MUDDLE_SQUARE.x.toFixed(1)}px`; invite.style.top = `${(MUDDLE_SQUARE.y + 14).toFixed(1)}px`; invite.style.zIndex = String(MUDDLE_SQUARE.y + 40);
+    root.querySelector('.cw-pets').appendChild(invite);
+    muddleEl.classList.add('is-invited');
+    let skipped = false;
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'cw-guide-skip';
+    skip.textContent = 'Skip';
+    skip.hidden = true;
+    skip.setAttribute('aria-label', 'Skip the welcome');
+    // pointerdown, not only click: the same press already moved the current line on (sayAndWait), and the next must not start.
+    const endWelcome = () => { if (skipped) return; skipped = true; skip.hidden = true; play('tap'); };
+    skip.addEventListener('pointerdown', endWelcome);
+    skip.addEventListener('click', endWelcome);
+    root.appendChild(skip);
     later(async () => {
-      await whenIntroDone(); // the opening video first
+      await whenIntroDone(); // the film and the title first: the welcome comes when the village can take the tap it asks for
       if (disposed) return;
       life.hold('toffee');
-      const at = life.positionOf('toffee');
-      later(() => panTo(at.x, at.y - 40, { ms: 0 }), 30);
-      announce(`Toffee: ${FIRST_HELLO}`);
-      await life.sayAndWait('toffee', FIRST_HELLO, { ms: 9000, tapToSkip: true });
-      if (!disposed) life.release();
-    }, reduced ? 50 : 700);
+      skip.hidden = false;
+      const lines = [
+        'You came! I am Toffee. I keep the fire going in this village.',
+        `Something crept into the square last night. That is ${name}, a Muddle.`,
+        `Beat ${name} at tug of war and see what it drops. Tap it, I will pull with you!`,
+      ];
+      for (const line of lines) {
+        if (disposed || skipped || location.hash !== arrivedAt) break;
+        announce(`Toffee: ${line}`);
+        await life.sayAndWait('toffee', line, { ms: 9000, tapToSkip: true });
+        await new Promise((r) => setTimeout(r, 0)); // let the press that ended the line reach Skip first
+      }
+      skip.hidden = true;
+      if (!disposed) { life.release(); announce(`Tap ${name} in the square to start your first duel.`); }
+    }, reduced ? 50 : 300);
   } else if (!welcomed) {
     /* ---------------- Every other arrival: they wave; after a day away, someone comes to meet you ---------------- */
     later(async () => {
@@ -1059,7 +1104,7 @@ function flameSVG(tier) {
   return `<svg class="cw-flame__svg cw-flame--${tier}" viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 22) scale(${s}) translate(-12 -22)"><path d="M12 2.6c2.4 3.3 6.2 6.2 6.2 11a6.2 6.2 0 0 1-12.4 0c0-2.7 1.3-4.5 2.7-6 .2 1.6.9 2.9 2.1 3.5-.5-3.1.3-6 1.4-8.5z" fill="#F2A23C" stroke="#7a4a1e" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 11.4c1.3 1.6 2.6 2.7 2.6 4.6a2.6 2.6 0 0 1-5.2 0c0-1.5.9-2.9 2.6-4.6z" fill="#FFD978"/></g></svg>`;
 }
 const giftSVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="13" width="24" height="15" rx="2.5" fill="#D9603A" stroke="#5a2e1a" stroke-width="1.5"/><rect x="2.5" y="9" width="27" height="6" rx="2" fill="#E9A23B" stroke="#5a2e1a" stroke-width="1.5"/><path d="M16 9v19" stroke="#F6EEDB" stroke-width="3"/><path d="M16 9c-3-6-9-5-8-1 1 3 8 1 8 1zm0 0c3-6 9-5 8-1-1 3-8 1-8 1z" fill="#F4C443" stroke="#5a2e1a" stroke-width="1.3" stroke-linejoin="round"/></svg>';
-const FIRST_HELLO = 'You came! The Muddles are eating our words. Every house is a room to play in. Start with today\'s, down below.';
+const GUIDE_NODE = 'psw'; // the plaza's south-west, right beside the Muddle on the cobbles
 const SEAL_SVG = '<svg class="cw-seal" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c1.2 0 1.7 1.1 2.8 1.3 1.1.2 2.1-.5 3 .2.9.7.6 1.9 1.2 2.8.6.9 1.8 1.2 2 2.3.2 1.1-.8 1.8-.8 2.9s1 1.8.8 2.9c-.2 1.1-1.4 1.4-2 2.3-.6.9-.3 2.1-1.2 2.8-.9.7-1.9 0-3 .2-1.1.2-1.6 1.3-2.8 1.3s-1.7-1.1-2.8-1.3c-1.1-.2-2.1.5-3-.2-.9-.7-.6-1.9-1.2-2.8-.6-.9-1.8-1.2-2-2.3-.2-1.1.8-1.8.8-2.9s-1-1.8-.8-2.9c.2-1.1 1.4-1.4 2-2.3.6-.9.3-2.1 1.2-2.8.9-.7 1.9 0 3-.2C10.3 3.5 10.8 2.4 12 2.4z" fill="#C2412F" stroke="#6E1F16" stroke-width="1.1"/><circle cx="12" cy="12" r="5.2" fill="none" stroke="#F2B7A6" stroke-width="1.2" opacity=".8"/><path d="M9.4 12.2l1.8 1.8 3.6-3.8" fill="none" stroke="#FBE3D6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const bookSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6.2C10 4.8 7.2 4.4 4 5v13.5c3.2-.6 6-.2 8 1.2 2-1.4 4.8-1.8 8-1.2V5c-3.2-.6-6-.2-8 1.2z"/><path d="M12 6.2v13.5"/></g></svg>';
 const ENVELOPE_SVG = '<svg viewBox="0 0 48 36" width="44" height="33" aria-hidden="true"><rect x="2" y="3" width="44" height="30" rx="4" fill="#FBEBC6" stroke="#3b2a1c" stroke-width="2.2"/><path d="M3 5l21 16L45 5" fill="#F2DCA8" stroke="#3b2a1c" stroke-width="2.2" stroke-linejoin="round"/><circle cx="24" cy="21" r="5.2" fill="#C2513A" stroke="#3b2a1c" stroke-width="1.8"/></svg>';

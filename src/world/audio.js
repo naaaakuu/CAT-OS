@@ -28,6 +28,7 @@
  */
 
 import { feedbackPrefs, setFeedbackPref, onFeedbackChange } from '../core/engagement/feedback.js';
+import { requestAudioContext } from '../core/engagement/audio.js';
 
 const SEMI = { do: 0, re: 2, mi: 4, sol: 7, la: 9 };
 
@@ -54,9 +55,10 @@ function musicGain() { const p = feedbackPrefs(); return p.music ? p.musicVolume
 
 function ensure() {
   if (state.ctx) return true;
-  const AC = window.AudioContext ?? window.webkitAudioContext;
-  if (!AC) return false;
-  const ctx = new AC();
+  // The shared context (core/engagement/audio.js requestAudioContext), made in an idle moment once the village is on
+  // screen: making one froze the page for over a second on a Galaxy A23. Until then the song waits.
+  const ctx = requestAudioContext(() => wake());
+  if (!ctx) return false;
   const master = ctx.createGain(); master.gain.value = 1;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = 0.006; comp.release.value = 0.22;

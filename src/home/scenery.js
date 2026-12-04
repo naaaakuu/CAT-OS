@@ -43,7 +43,20 @@ const toCpu = (img) => {
   c.getContext('2d').drawImage(img, 0, 0);
   return Object.assign(c, { naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, src: img.src });
 };
-const loadCpu = (src) => load(src).then(toCpu);
+/* 3.27.0: decoded off the page's thread. An <img> that is then drawn into a CPU canvas is decoded AGAIN, on the
+   page's thread, at the moment of drawing (img.decode() only warms the GPU's copy): about four seconds of
+   "Decode LazyPixelRef" on a Galaxy A23 while the opening film played. createImageBitmap on the file decodes
+   on a background thread, and drawing the decoded bitmap into a CPU canvas is a copy. */
+const decodeOff = (src) => fetch(src).then((r) => { if (!r.ok) throw new Error(`${r.status} ${src}`); return r.blob(); }).then((b) => createImageBitmap(b));
+const bitmapToCpu = (src) => (bmp) => {
+  const c = cpuCanvas(bmp.width, bmp.height);
+  c.getContext('2d').drawImage(bmp, 0, 0);
+  bmp.close?.();
+  return Object.assign(c, { naturalWidth: c.width, naturalHeight: c.height, src });
+};
+const loadCpu = (src) => (typeof createImageBitmap === 'function' && typeof fetch === 'function'
+  ? decodeOff(src).then(bitmapToCpu(src)).catch(() => load(src).then(toCpu))
+  : load(src).then(toCpu));
 
 /** What the scene cannot be drawn without; the moving parts' atlases, the water and the leaves follow (each user waits for its own). */
 const ESSENTIAL = new Set(['terrain', 'trunk', 'canopy', 'bridgeStone', 'bridgeWood']);
@@ -91,6 +104,31 @@ const idle = () => new Promise((res) => setTimeout(res, 4));
  * circle: dark before stage 2, warmer from stage 6, and unaffected by the
  * night's multiply (it is the light).
  */
+/* 3.27.0: the pass over every pixel runs in a worker (bake-worker.js, the same arithmetic as the loop in
+   bakeBody): it was three seconds of the page's thread on a Galaxy A23, in 7 ms slices that still made every
+   frame late. Where workers are missing or fail, the page does it in slices as before. */
+let worker = null, workerOff = false, jobs = 0;
+const pendingBakes = new Map();
+function bakeWorker() {
+  if (worker || workerOff) return worker;
+  try {
+    worker = new Worker(new URL('./bake-worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => { const p = pendingBakes.get(e.data.id); pendingBakes.delete(e.data.id); p?.res(e.data.buffer); };
+    worker.onerror = () => { workerOff = true; worker = null; for (const p of pendingBakes.values()) p.res(null); pendingBakes.clear(); };
+  } catch { workerOff = true; worker = null; }
+  return worker;
+}
+const inWorker = (data, opts) => {
+  const w = bakeWorker();
+  if (!w) return Promise.resolve(null);
+  const id = ++jobs;
+  return new Promise((res) => {
+    pendingBakes.set(id, { res });
+    try { w.postMessage({ id, buffer: data.data.buffer, w: data.width, h: data.height, ...opts }, [data.data.buffer]); }
+    catch { pendingBakes.delete(id); res(null); }
+  });
+};
+
 async function bakeBody(id, stage, light, isAborted) {
   const h = HOUSES[id], img = IMG[id];
   const N = img.naturalWidth, f = N / 896;
@@ -102,9 +140,14 @@ async function bakeBody(id, stage, light, isAborted) {
   if (plain && !light && lit && st < 6) return c;
   const [vx, vy, vw, vh] = h.vis.map((v) => Math.round(v * f));
   const x0 = Math.max(0, vx - 2), y0 = Math.max(0, vy - 2), w = Math.min(N - x0, vw + 4), hh = Math.min(N - y0, vh + 4);
-  const data = g.getImageData(x0, y0, w, hh), d = data.data;
   const wins = h.windows.map(([x, y, r]) => ({ x: x * f - x0, y: y * f - y0, r: r * f }));
   const mul = light ?? [1, 1, 1];
+  if (!workerOff) {
+    const out = await inWorker(g.getImageData(x0, y0, w, hh), { gr: { sat: gr.sat, bri: gr.bri, warm: gr.warm }, plain, lit, st, light: !!light, mul, wins });
+    if (isAborted()) return null;
+    if (out) { g.putImageData(new ImageData(new Uint8ClampedArray(out), w, hh), x0, y0); return c; }
+  }
+  const data = g.getImageData(x0, y0, w, hh), d = data.data;
   let y = 0;
   while (y < hh) {
     const t0 = performance.now();

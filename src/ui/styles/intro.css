@@ -51,22 +51,28 @@ html[data-intro] .intro.is-leaving { opacity: 0; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) { html[data-intro] .intro { transition: none; } }
 
-/* ---- The title card (shell/intro.js showTitle): the name, quietly, then a plain fade ---- */
-.title-card {
-  position: fixed; inset: 0; z-index: 9990; display: grid; place-items: center; cursor: pointer;
+/* ---- The title card (index.html #title, shell/intro.js): the name, whole, until the village is ready ----
+   It is static markup under the film's curtain, so when the curtain fades it is already there. The lockup
+   appears as one piece (3.27.0: the word, rule and line used to arrive one by one, and a slow phone showed
+   the line without the title). Its only motion is one plain fade; with less motion, none. */
+.title-card { display: none; }
+html[data-title] .title-card:not([hidden]) {
+  position: fixed; inset: 0; z-index: 9990; display: grid; place-items: center;
   background: #17110B; color: #F3E7D0;
-  animation: tc-in 0.35s ease-out both;
+  /* Not quite opaque: Chrome skips drawing what an opaque layer hides, and the village has to finish drawing
+     underneath, or its first frames after the title would be blank tiles. 0.5% of the valley is not visible. */
+  opacity: 0.995;
 }
-.title-card.is-leaving { animation: tc-out 0.52s ease-in forwards; pointer-events: none; }
-@keyframes tc-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes tc-out { to { opacity: 0; } }
+html[data-title] .title-card.is-leaving { opacity: 0; transition: opacity 0.48s ease-in; pointer-events: none; }
 .title-card__lockup { display: grid; justify-items: center; gap: 18px; padding-bottom: 4vh; }
+/* Shown at once under the film; on a cold open with no film (the installed web app) it fades in, as one. */
+html[data-title]:not([data-intro]) .title-card__lockup { animation: tc-in 0.4s ease-out both; }
+@keyframes tc-in { from { opacity: 0; } to { opacity: 1; } }
 .title-card__word {
   margin: 0; padding-left: 0.3em; /* the tracking's last gap, so the word sits on centre */
   font: 400 clamp(40px, 12vw, 64px)/1 var(--font-display, Georgia, serif); letter-spacing: 0.3em;
-  animation: tc-word 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
 }
-@keyframes tc-word { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.title-card__rule { display: block; width: 44px; height: 1px; background: #C9A35E; transform-origin: 50% 50%; animation: tc-rule 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.55s both; }
-@keyframes tc-rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.title-card__tag { margin: 0; font: 600 11px/1 var(--font-ui, system-ui, sans-serif); letter-spacing: 0.24em; text-transform: uppercase; color: #A8957A; animation: tc-in 0.7s ease-out 0.8s both; }
+.title-card__rule { display: block; width: 44px; height: 1px; background: #C9A35E; }
+.title-card__tag { margin: 0; font: 600 11px/1 var(--font-ui, system-ui, sans-serif); letter-spacing: 0.24em; text-transform: uppercase; color: #A8957A; }
+html[data-reduced-motion] .title-card__lockup, html[data-reduced-motion] .title-card.is-leaving { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .title-card__lockup, .title-card.is-leaving { animation: none !important; transition: none !important; } }

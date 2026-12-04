@@ -25,6 +25,12 @@ final class Bridge {
     @JavascriptInterface public String proPlan() { return a.billing.plan(); }
     @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
 
+    /** The village is on screen and settled (shell/intro.js): the ads SDK may start (Ads.java). */
+    @JavascriptInterface public void settled() { a.runOnUiThread(() -> a.ads.settled()); }
+
+    /** A light touch for a deliberate moment (core/engagement/feedback.js). The phone's own touch-feedback setting decides. */
+    @JavascriptInterface public void haptic(String kind) { a.runOnUiThread(() -> a.haptic(kind)); }
+
     @JavascriptInterface public void showRewarded(String id, String placement) {
         a.runOnUiThread(() -> a.ads.show(json -> a.reply(id, json)));
     }

@@ -39,6 +39,61 @@
     handlers, a flag the bootstrap sets when it finishes, and a timer that
     says so if it never does.
   -->
+  <!-- THE PERFORMANCE PROBE (tools/bench-device.mjs reads it over adb). Kept in memory on the device, never sent
+       anywhere. Always on: a few event listeners and a long-task observer. The frame sampler runs only while
+       localStorage 'catos:perf' = 'on' (the bench sets it), and only for the first 25 seconds or when asked. -->
+  <script>
+    (function () {
+      var P = window.__catosPerf = { marks: {}, long: [], frames: [], film: null, taps: [] };
+      var now = function () { return performance.now(); };
+      P.mark = function (k) { if (!(k in P.marks)) P.marks[k] = Math.round(now()); };
+      try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (P.long.length < 400) P.long.push([Math.round(e.startTime), Math.round(e.duration)]); }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* no long tasks here */ }
+      /* The opening film: every frame the compositor actually presented (requestVideoFrameCallback), so a
+         stutter is a gap between frames, not a guess. */
+      document.addEventListener('playing', function (e) {
+        var v = e.target;
+        if (!v.classList || !v.classList.contains('intro__video') || P.film) return;
+        var f = P.film = { start: Math.round(now()), times: [], presented: 0, dropped: 0, total: 0, decoded: null };
+        P.mark('film-first-frame');
+        var step = function (t, m) {
+          if (f.times.length < 600) f.times.push(Math.round(m.expectedDisplayTime || t));
+          f.presented = m.presentedFrames;
+          try { var q = v.getVideoPlaybackQuality(); f.dropped = q.droppedVideoFrames; f.total = q.totalVideoFrames; } catch (err) { /* old WebView */ }
+          if (v.getAttribute('src')) v.requestVideoFrameCallback(step);
+        };
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step);
+      }, true);
+      /* The curtain coming down and the CAT OS title card coming and going, watched from outside the app's code. */
+      try {
+        var seen = function (list) {
+          list.forEach(function (m) {
+            if (m.type === 'attributes' && m.attributeName === 'data-intro' && !document.documentElement.hasAttribute('data-intro')) { P.mark('curtain-down'); if (document.documentElement.hasAttribute('data-title')) P.mark('title-shown'); }
+            if (m.type === 'attributes' && m.attributeName === 'data-title' && !document.documentElement.hasAttribute('data-title')) P.mark('title-gone');
+            for (var i = 0; m.addedNodes && i < m.addedNodes.length; i += 1) { var n = m.addedNodes[i]; if (n.classList && n.classList.contains('title-card')) P.mark('title-shown'); }
+            for (var j = 0; m.removedNodes && j < m.removedNodes.length; j += 1) { var r = m.removedNodes[j]; if (r.classList && r.classList.contains('title-card')) P.mark('title-gone'); }
+          });
+        };
+        new MutationObserver(seen).observe(document.documentElement, { attributes: true, attributeFilter: ['data-intro', 'data-title'] });
+        document.addEventListener('DOMContentLoaded', function () { new MutationObserver(seen).observe(document.body, { childList: true }); });
+      } catch (e) { /* no observer */ }
+      document.addEventListener('pointerdown', function (e) { if (P.taps.length < 50) P.taps.push([Math.round(e.timeStamp), String(e.target && e.target.className || '').slice(0, 40)]); }, true);
+      /* Frame times: a rAF sampler. tools/bench-device.mjs calls P.sample(ms) for a pan. */
+      P.sample = function (ms) {
+        return new Promise(function (res) {
+          var out = [], t0 = now(), last = 0;
+          var tick = function (t) { if (last) out.push(+(t - last).toFixed(1)); last = t; if (t - t0 < ms) requestAnimationFrame(tick); else res(out); };
+          requestAnimationFrame(tick);
+        });
+      };
+      var on = false;
+      try { on = localStorage.getItem('catos:perf') === 'on'; } catch (e) { /* no storage */ }
+      if (on) {
+        var last = 0;
+        var tick = function (t) { if (last && P.frames.length < 3000) P.frames.push([Math.round(t), +(t - last).toFixed(1)]); last = t; if (t < 25000) requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+      }
+    })();
+  </script>
   <script>
     window.__catos = { errors: [] };
     window.addEventListener('error', function (e) {
@@ -120,6 +175,15 @@
         document.documentElement.setAttribute('data-intro', '');
         setTimeout(function () { document.documentElement.removeAttribute('data-intro'); }, 15000);
       }
+      /* The CAT OS title card (#title below) is up from the first paint wherever the film is, or the installed
+         web app opens; shell/intro.js takes it down once the village is ready. A boot that never gets that far
+         still loses it, so its own message shows. */
+      var titlePref = localStorage.getItem('catos:title'), standalone = false;
+      try { standalone = matchMedia('(display-mode: standalone)').matches; } catch (e) { /* old browser */ }
+      if (titlePref !== 'off' && (titlePref === 'on' || document.documentElement.hasAttribute('data-intro') || standalone)) {
+        document.documentElement.setAttribute('data-title', '');
+        setTimeout(function () { document.documentElement.removeAttribute('data-title'); }, 25000);
+      }
     } catch (e) { /* no storage, no intro */ }
   </script>
 
@@ -136,6 +200,9 @@
 <body>
 <!-- The intro video's curtain; empty and hidden unless html[data-intro] (shell/intro.js, intro.css). -->
 <div id="intro" class="intro" role="region" aria-label="CAT OS intro"></div>
+<!-- The CAT OS title card: whole from the first paint (one lockup, never assembled piece by piece), under the
+     film's curtain, and up until the village is ready (shell/intro.js, intro.css). Shown only under html[data-title]. -->
+<div id="title" class="title-card" role="img" aria-label="CAT OS"><div class="title-card__lockup"><p class="title-card__word">CAT OS</p><i class="title-card__rule" aria-hidden="true"></i><p class="title-card__tag">A village of words</p></div></div>
 <!-- The intro video starts here, before the app's scripts load, so a slow phone shows it at once instead of a blank
      curtain. shell/intro.js adopts it. The poster is a transparent pixel and the video stays invisible until its
      first frame plays: Android's WebView otherwise draws a grey play button that reads like an ad loading.

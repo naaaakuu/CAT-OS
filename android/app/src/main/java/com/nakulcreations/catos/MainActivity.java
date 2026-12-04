@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -217,6 +218,16 @@ public class MainActivity extends ComponentActivity {
     /** Tell the page something it did not ask (Pro changed, the network moved). */
     void event(String json) {
         runOnUiThread(() -> web.evaluateJavascript("window.__catosEvent&&window.__catosEvent(" + JSONObject.quote(json) + ")", null));
+    }
+
+    /** A light touch through the system's own haptics: the phone's touch-feedback setting decides, and no permission is needed. */
+    void haptic(String kind) {
+        if (web == null) return;
+        int c;
+        if ("confirm".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
+        else if ("reject".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.VIRTUAL_KEY;
+        else c = HapticFeedbackConstants.KEYBOARD_TAP;
+        web.performHapticFeedback(c);
     }
 
     void share(String text) {

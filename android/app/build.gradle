@@ -30,8 +30,8 @@ android {
         applicationId 'com.nakulcreations.catos'
         minSdk 24
         targetSdk 36
-        versionCode 32600
-        versionName '3.26.0'
+        versionCode 32700
+        versionName '3.27.0'
         buildConfigField 'String', 'ADMOB_APP_ID', '"ca-app-pub-2797167472636000~2881643697"'
         manifestPlaceholders = [admobAppId: 'ca-app-pub-2797167472636000~2881643697']
     }
@@ -53,6 +53,10 @@ android {
 
     buildTypes {
         debug {
+            // Beside the Play app, never over it (its own save, its own icon "CAT OS dev"); src/debug/ holds its
+            // Firebase config (git-ignored, the release one with this package name) and switches Analytics off.
+            applicationIdSuffix '.dev'
+            versionNameSuffix '-dev'
             // Google's test unit: real ads are never shown to the developer.
             buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
         }

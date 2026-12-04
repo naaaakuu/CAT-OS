@@ -32,7 +32,7 @@ export async function checkDuelBrowser() {
     /* ---- The front door ---- */
     // Since 3.24.0 the duel starts from the Muddle in the square (the button at the bottom walks into a house).
     ok(await until(`document.querySelector('.cw-muddle')?.dataset.mode === 'square' && !document.querySelector('.cw-muddle').hidden`), 'no Muddle waits in the square');
-    ok(await b.evaluate(`document.querySelector('.cw').classList.contains('is-pointing')`), 'a new player is not pointed at the button');
+    ok(await until(`!!document.querySelector('.cw-muddle.is-invited') && !!document.querySelector('.cw-invite')`), 'a new player is not pointed at the Muddle');
     await b.evaluate(`document.querySelector('.cw-muddle').click(); true`);
 
     /* ---- The first duel: real words, answered right ---- */

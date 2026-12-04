@@ -7,7 +7,12 @@
  *                     the pass survives a reload
  *   Pro             → nothing locked, plays offline, prices come from "Play"
  *                     (monthly, yearly, lifetime; the yearly badge shows the saving)
- *   Intro           → the opening video: app only, covers the screen, Skip, ends on its own
+ *   Intro           → the opening video: app only, covers the screen, Skip, ends on its own;
+ *                     the village is not built under the film; the CAT OS title card is whole
+ *                     under the curtain and goes only once the village is ready; a film that
+ *                     errors lands on the title card; the ads SDK starts only after the reveal
+ *   First visit     → Toffee's welcome: the invitation and Skip show, no em dash in a line,
+ *                     Skip ends it, and tapping the Muddle opens the first duel
  *   Settings        → Pro card, Share (reaches the share sheet), privacy link
  *   Google account  → sign in saves this phone's village; leaving the app
  *                     sends only what changed; a second phone chooses, and
@@ -57,6 +62,8 @@ const FAKE = `(() => {
     openNotificationSettings: () => { window.__notifySettings = (window.__notifySettings || 0) + 1; },
     scheduleReminders: (json) => { window.__plan = JSON.parse(json); put({ plans: (st().plans || 0) + 1 }); },
     cancelReminders: () => { window.__plan = []; put({ cancels: (st().cancels || 0) + 1 }); },
+    settled: () => { window.__settled = (window.__settled || 0) + 1; window.__settledAt = performance.now(); },
+    haptic: (k) => { (window.__haptics = window.__haptics || []).push(k); },
   };
 })();`;
 
@@ -218,16 +225,52 @@ try {
 
   // ---- The opening video: only in the app, always skippable, never traps ----
   await b.evaluate(`localStorage.setItem('catos:intro', 'on'); 1`);
-  await go('#/world');
+  // Not go(): the village now waits for the film, so "ready" would only come once the film is over.
+  await b.open(server.url + 'index.html#/world', 300);
+  await until(`!!document.querySelector('#intro .intro__skip')`, 4000);
   check(await b.evaluate(`document.documentElement.hasAttribute('data-intro') && !!document.querySelector('#intro video') && !!document.querySelector('#intro .intro__skip')`), 'intro: the video plays over the app, with a Skip button');
   check(await b.evaluate(`document.querySelector('#intro').getBoundingClientRect().height >= innerHeight`), 'intro: the curtain covers the whole screen');
+  // 3.27.0: nothing heavy under the film (it froze for two seconds on a Galaxy A23), and the title card is already whole beneath it.
+  check(await b.evaluate(`!document.querySelector('.cw-art')`), 'intro: the village is not built while the film plays');
+  check(await b.evaluate(`document.documentElement.hasAttribute('data-title') && getComputedStyle(document.getElementById('title')).display !== 'none' && document.querySelector('#title .title-card__word')?.textContent === 'CAT OS'`), 'intro: the CAT OS title card is whole under the curtain');
   await b.evaluate(`document.querySelector('.intro__skip').click(); 1`);
   check(await until(`!document.documentElement.hasAttribute('data-intro') && !document.querySelector('#intro video')`, 2500), 'intro: Skip ends it and takes the video away');
+  check(await b.evaluate(`!window.__settled`), 'ads: the SDK is not started while the opening is on screen');
+  check(await until(`!document.documentElement.hasAttribute('data-title')`, 10000), 'intro: the title card goes by itself');
+  check(await b.evaluate(`(() => { const m = window.__catosPerf?.marks || {}; return !!document.querySelector('.cw-art') && m['village-ready'] > 0 && m['village-ready'] <= m['revealed']; })()`), 'intro: the title card lifts only once the village is ready');
+  check(await until(`window.__settled === 1`, 6000), 'ads: the SDK is started once, after the village shows');
+  await b.open(server.url + 'index.html#/world', 300);
+  await until(`!!document.querySelector('#intro video')`, 4000);
+  await b.evaluate(`document.querySelector('#intro video').dispatchEvent(new Event('error')); 1`);
+  check(await until(`!document.documentElement.hasAttribute('data-intro')`, 2500) && await b.evaluate(`document.documentElement.hasAttribute('data-title')`), 'intro: a film that fails lands on the CAT OS title card, not a blank screen');
+  check(await until(`!document.documentElement.hasAttribute('data-title') && !!document.querySelector('.cw-art')`, 12000), 'intro: and the village follows');
   await go('#/world');
   check(await until(`!document.documentElement.hasAttribute('data-intro')`, 10000), 'intro: left alone it ends by itself');
   await b.evaluate(`localStorage.setItem('catos:intro', 'off'); 1`);
   await go('#/world');
   check(await b.evaluate(`!document.documentElement.hasAttribute('data-intro')`), 'intro: "off" keeps it away');
+  // Less motion: no film at all, and a title card that does not move.
+  await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await b.evaluate(`localStorage.setItem('catos:intro', 'on'); 1`);
+  await b.open(server.url + 'index.html#/world', 300);
+  check(await until(`document.documentElement.hasAttribute('data-reduced-motion') && !document.documentElement.hasAttribute('data-intro') && !document.querySelector('#intro video')`, 4000), 'reduced motion: no film');
+  check(await b.evaluate(`!document.documentElement.hasAttribute('data-title') || getComputedStyle(document.querySelector('#title .title-card__lockup')).animationName === 'none'`), 'reduced motion: the title card does not move');
+  check(await until(`!document.documentElement.hasAttribute('data-title') && !!document.querySelector('.cw-art')`, 12000), 'reduced motion: the village follows');
+  await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await b.evaluate(`localStorage.setItem('catos:intro', 'off'); 1`);
+
+  // ---- The first visit: Toffee's welcome leads straight into a working first duel ----
+  await b.evaluate(`localStorage.setItem('catos:title', 'off'); 1`);
+  await b.evaluate(`new Promise((r) => { const q = indexedDB.deleteDatabase('cat-os'); q.onsuccess = q.onerror = q.onblocked = () => r(1); })`);
+  await b.evaluate(`Object.keys(localStorage).filter((k) => k.startsWith('catos:') && !['catos:intro', 'catos:title'].includes(k)).forEach((k) => localStorage.removeItem(k)); 1`);
+  await go('#/world');
+  check(await until(`!!document.querySelector('.cw-muddle.is-invited') && !!document.querySelector('.cw-invite') && !!document.querySelector('.cw-guide-skip:not([hidden])')`, 8000), 'first visit: the Muddle is ringed, "Tap" is shown, Skip is offered');
+  check(await until(`!!document.querySelector('.cw-says')?.textContent.includes('I am Toffee')`, 6000), 'first visit: Toffee speaks first');
+  check(await b.evaluate(`![...document.querySelectorAll('.cw-says, .cw-invite')].some((el) => /\u2014/.test(el.textContent))`), 'first visit: no em dash in what Toffee says');
+  await b.evaluate(`document.querySelector('.cw-guide-skip').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.querySelector('.cw-guide-skip').click(); 1`);
+  check(await until(`!!document.querySelector('.cw-guide-skip[hidden]')`, 2000), 'first visit: Skip ends the welcome');
+  await b.evaluate(`document.querySelector('.cw-muddle').click(); 1`);
+  check(await until(`location.hash.startsWith('#/duel') && !!document.querySelector('.dl-quit')`, 6000), 'first visit: tapping the Muddle opens the first duel');
 } catch (err) {
   problems.push(String(err?.stack || err));
   console.error(err);

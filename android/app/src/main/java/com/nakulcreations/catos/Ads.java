@@ -45,8 +45,11 @@ final class Ads {
     private boolean loading, ready, started, initialising;
     /* The SDK runs its own JavaScript in a hidden WebView, and every WebView in an app shares one
        thread: started at once it slowed the opening video and the village loading underneath it on
-       ordinary phones (3.26.0). It starts once the village has settled, or the moment a video is asked for. */
-    private static final long START_AFTER_MS = 10000;
+       ordinary phones (3.26.0). A fixed ten seconds still landed in the middle of the village loading on a
+       Galaxy A23 (ad scripts of 0.6 to 0.85 s each, 3.27.0), so it starts a few seconds after the page says the
+       village has settled (Bridge.settled), the moment a video is asked for, or at the latest after a minute. */
+    private static final long START_AFTER_MS = 60000;
+    private static final long AFTER_SETTLED_MS = 4000;
 
     Ads(Activity act, BooleanSupplier pro) {
         this.act = act;
@@ -58,10 +61,19 @@ final class Ads {
         start();   // an answer given on an earlier day already counts
     }
 
+    private boolean settled;
+
     private void start() {
         if (started || !consent.canRequestAds()) return;
         started = true;
-        main.postDelayed(this::initialise, START_AFTER_MS);
+        main.postDelayed(this::initialise, settled ? AFTER_SETTLED_MS : START_AFTER_MS);
+    }
+
+    /** The page's village is on screen and settled (Bridge.settled): the SDK may start soon. */
+    void settled() {
+        if (settled) return;
+        settled = true;
+        if (started) main.postDelayed(this::initialise, AFTER_SETTLED_MS);
     }
 
     private void initialise() {

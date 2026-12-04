@@ -1,0 +1,332 @@
+{
+ "about": "Baselines for tools/bench-device.mjs (3.27.0). Milliseconds from the activity launch. 'before' is 3.26.0, 'after' is 3.27.0. The emulator is API 35, 2 GB, WebView 124, software GPU and software video decoder: compare it only with itself. Raw runs: _archive/perf-2026-12-04/ (outside the repo).",
+ "runs": [
+  {
+   "device": "SM-A235F",
+   "build": "3.26.0",
+   "mode": "cold",
+   "catosBrand": 11220,
+   "villageComplete": 28486,
+   "film": {
+    "presented": 144,
+    "dropped": 6,
+    "longestGap": 2606,
+    "longTasksDuring": [
+     128,
+     99,
+     194,
+     115,
+     88,
+     80,
+     1624,
+     1247
+    ]
+   },
+   "longTasks": {
+    "total": 7302,
+    "max": 1624
+   },
+   "tapToDuel": 1591,
+   "pointerdownLag": 122,
+   "panRaf": {
+    "p50": 217.2,
+    "p95": 1202.8,
+    "over33": 15,
+    "n": 17
+   },
+   "backToVillageBaked": 11185,
+   "tileWarnings": 11
+  },
+  {
+   "device": "SM-A235F",
+   "build": "3.26.0",
+   "mode": "cold-fresh",
+   "catosBrand": 22064,
+   "villageComplete": 37633,
+   "film": {
+    "presented": 100,
+    "dropped": 49,
+    "longestGap": 484,
+    "longTasksDuring": [
+     61,
+     635,
+     55,
+     52,
+     291,
+     245,
+     224
+    ]
+   },
+   "longTasks": {
+    "total": 14596,
+    "max": 2832
+   },
+   "tapToDuel": 2023,
+   "pointerdownLag": 73,
+   "panRaf": {
+    "p50": 50.1,
+    "p95": 384.2,
+    "over33": 31,
+    "n": 50
+   },
+   "backToVillageBaked": 20470,
+   "tileWarnings": 11
+  },
+  {
+   "device": "SM-A235F",
+   "build": "3.26.0",
+   "mode": "warm",
+   "catosBrand": 15355,
+   "villageComplete": 28982,
+   "film": {
+    "presented": 116,
+    "dropped": 26,
+    "longestGap": 418,
+    "longTasksDuring": [
+     106,
+     179,
+     75,
+     63,
+     138,
+     74,
+     93,
+     166,
+     241,
+     107,
+     300
+    ]
+   },
+   "longTasks": {
+    "total": 12661,
+    "max": 3037
+   },
+   "tapToDuel": 3360,
+   "pointerdownLag": 101,
+   "panRaf": {
+    "p50": 83.5,
+    "p95": 484.4,
+    "over33": 24,
+    "n": 33
+   },
+   "backToVillageBaked": 14826,
+   "tileWarnings": 15
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.26.0",
+   "mode": "cold-fresh",
+   "catosBrand": 9259,
+   "villageComplete": 12033,
+   "film": {
+    "presented": 69,
+    "dropped": 67,
+    "longestGap": 3950,
+    "longTasksDuring": [
+     384,
+     68,
+     151,
+     228,
+     168,
+     85
+    ]
+   },
+   "longTasks": {
+    "total": 1368,
+    "max": 384
+   },
+   "tapToDuel": 1716,
+   "pointerdownLag": 380,
+   "panRaf": {
+    "p50": 83.4,
+    "p95": 416.7,
+    "over33": 32,
+    "n": 34
+   },
+   "backToVillageBaked": 2275,
+   "tileWarnings": 9
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.26.0",
+   "mode": "warm",
+   "catosBrand": 10638,
+   "villageComplete": 13497,
+   "film": {
+    "presented": 61,
+    "dropped": 89,
+    "longestGap": 1750,
+    "longTasksDuring": [
+     82,
+     143,
+     64,
+     152,
+     97,
+     182,
+     127,
+     507
+    ]
+   },
+   "longTasks": {
+    "total": 2410,
+    "max": 789
+   },
+   "tapToDuel": 2723,
+   "pointerdownLag": 531,
+   "panRaf": {
+    "p50": 166.7,
+    "p95": 566.7,
+    "over33": 21,
+    "n": 24
+   },
+   "backToVillageBaked": 2695,
+   "tileWarnings": 15
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.26.0",
+   "mode": "warm",
+   "catosBrand": 11106,
+   "villageComplete": 13987,
+   "film": {
+    "presented": 54,
+    "dropped": 95,
+    "longestGap": 2050,
+    "longTasksDuring": [
+     115
+    ]
+   },
+   "longTasks": {
+    "total": 1036,
+    "max": 516
+   },
+   "tapToDuel": 3284,
+   "pointerdownLag": 589,
+   "panRaf": {
+    "p50": 283.4,
+    "p95": 550.1,
+    "over33": 17,
+    "n": 17
+   },
+   "backToVillageBaked": 5935,
+   "tileWarnings": 59
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.27.0",
+   "mode": "cold",
+   "catosBrand": 8796,
+   "villageComplete": 11693,
+   "film": {
+    "presented": 64,
+    "dropped": 86,
+    "longestGap": 351,
+    "longTasksDuring": [
+     70,
+     67,
+     62
+    ]
+   },
+   "longTasks": {
+    "total": 1053,
+    "max": 389
+   },
+   "tapToDuel": 1621,
+   "pointerdownLag": 133,
+   "panRaf": {
+    "p50": 100,
+    "p95": 433.4,
+    "over33": 31,
+    "n": 33
+   },
+   "backToVillageBaked": 953,
+   "tileWarnings": 2
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.27.0",
+   "mode": "cold-fresh",
+   "catosBrand": 9304,
+   "villageComplete": 12679,
+   "film": {
+    "presented": 80,
+    "dropped": 70,
+    "longestGap": 133,
+    "longTasksDuring": []
+   },
+   "longTasks": {
+    "total": 486,
+    "max": 408
+   },
+   "tapToDuel": 1452,
+   "pointerdownLag": 126,
+   "panRaf": {
+    "p50": 116.6,
+    "p95": 450,
+    "over33": 32,
+    "n": 34
+   },
+   "backToVillageBaked": 1438,
+   "tileWarnings": 4
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.27.0",
+   "mode": "cold-fresh",
+   "catosBrand": 8714,
+   "villageComplete": 11466,
+   "film": {
+    "presented": 75,
+    "dropped": 75,
+    "longestGap": 184,
+    "longTasksDuring": [
+     80,
+     60
+    ]
+   },
+   "longTasks": {
+    "total": 681,
+    "max": 490
+   },
+   "tapToDuel": 1421,
+   "pointerdownLag": 43,
+   "panRaf": {
+    "p50": 100,
+    "p95": 400,
+    "over33": 35,
+    "n": 36
+   },
+   "backToVillageBaked": 979,
+   "tileWarnings": 21
+  },
+  {
+   "device": "sdk_gphone64_arm64",
+   "build": "3.27.0",
+   "mode": "warm",
+   "catosBrand": 8073,
+   "villageComplete": 10750,
+   "film": {
+    "presented": 88,
+    "dropped": 60,
+    "longestGap": 183,
+    "longTasksDuring": [
+     107,
+     69
+    ]
+   },
+   "longTasks": {
+    "total": 1016,
+    "max": 391
+   },
+   "tapToDuel": 1914,
+   "pointerdownLag": 321,
+   "panRaf": {
+    "p50": 166.6,
+    "p95": 333.4,
+    "over33": 28,
+    "n": 29
+   },
+   "backToVillageBaked": 857,
+   "tileWarnings": 80
+  }
+ ]
+}

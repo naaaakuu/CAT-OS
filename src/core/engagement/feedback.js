@@ -133,9 +133,19 @@ export async function setFeedbackPref(storage, key, value) {
   emit();
 }
 
-function vibrate(pattern) {
+/* In the Android app a cue is the system's own haptic (Bridge.haptic: View.performHapticFeedback), which
+   follows the phone's touch-feedback setting and needs no permission; a WebView without the VIBRATE
+   permission ignored navigator.vibrate, so the app never buzzed at all before 3.27.0. A confirming moment
+   is a firm tick, a miss a short double, everything else the lightest tap. On the web, navigator.vibrate. */
+const CONFIRM = new Set(['correct', 'lessonComplete', 'levelup', 'achievement', 'streak', 'backupOk', 'restore', 'dailyGoal']);
+const REJECT = new Set(['wrong', 'error']);
+function vibrate(pattern, kind = '') {
   if (!state.haptics || !pattern) return;
-  try { navigator.vibrate?.(pattern); } catch { /* unsupported */ }
+  try {
+    const app = typeof window !== 'undefined' ? window.CatOSAndroid : null;
+    if (app?.haptic) { app.haptic(CONFIRM.has(kind) ? 'confirm' : REJECT.has(kind) ? 'reject' : 'tap'); return; }
+    navigator.vibrate?.(pattern);
+  } catch { /* unsupported */ }
 }
 
 /**
@@ -146,7 +156,7 @@ function vibrate(pattern) {
 export function cue(kind, opts = {}) {
   const c = CUES[kind];
   if (!c) return;
-  vibrate(c.haptic);
+  vibrate(c.haptic, kind);
   playSound(c.sound, opts);
 }
 

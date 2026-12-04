@@ -903,6 +903,37 @@ html[data-reduced-motion] .place__pet { animation: none; }
 @keyframes cw-dash { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-6px) rotate(6deg); } }
 html[data-reduced-motion] .cw-muddle .pet-sprite, html[data-reduced-motion] .cw-muddle__mark { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cw-muddle .pet-sprite, .cw-muddle__mark { animation: none; } }
+/* 3.27.0: pressed at once. A press shows before anything else happens (the duel or the card follows). */
+.cw-muddle, .cw-chip, .cw-round, .cw-play, .cw-side, .cw-guide-skip { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cw-muddle:active .cw-muddle__fig { scale: 0.9; }
+.cw-chip:active, .cw-round:active { scale: 0.95; }
+/* The first visit (village.js): a ring round the Muddle, and "Tap Smudge" under it, on the cobbles (clear of the name signs). */
+.cw-muddle.is-invited::before {
+  content: ""; position: absolute; left: 50%; bottom: -4px; width: 78px; height: 30px; margin-left: -39px; border-radius: 50%;
+  border: 3px solid #FFE9A8; box-shadow: 0 0 0 2px rgba(80, 40, 10, 0.45), 0 0 14px 3px rgba(255, 214, 120, 0.7);
+  animation: cw-ring 1.6s ease-in-out infinite; pointer-events: none;
+}
+@keyframes cw-ring { 0%, 100% { transform: scale(0.92); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
+.cw-invite {
+  position: absolute; pointer-events: none; transform: translate(-50%, 0); transform-origin: 50% 0;
+}
+.cw-invite span {
+  display: block; position: relative; margin-top: 8px; padding: 7px 12px; border-radius: 12px; white-space: nowrap;
+  background: #FFF6DE; color: #3a2414; border: 2px solid #3a2414; box-shadow: 0 3px 0 #3a2414;
+  font: 800 15px/1.1 var(--font-ui); animation: cw-nudge 1.6s ease-in-out infinite;
+}
+.cw-invite span::after { content: ""; position: absolute; left: 50%; top: -7px; width: 10px; height: 10px; margin-left: -6px; background: #FFF6DE; border: solid #3a2414; border-width: 2px 0 0 2px; transform: rotate(45deg); }
+@keyframes cw-nudge { 0%, 100% { translate: 0 0; } 50% { translate: 0 4px; } }
+.cw-muddle:not(.is-invited) ~ .cw-invite, .cw.is-entering .cw-invite { display: none; }
+.cw-guide-skip {
+  position: absolute; z-index: 12; left: 50%; translate: -50% 0; bottom: calc(var(--dock-b, 14px) + 96px);
+  min-width: 64px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid rgba(58, 36, 20, 0.8);
+  background: rgba(255, 246, 222, 0.92); color: #3a2414; font: 700 14px/1 var(--font-ui); cursor: pointer;
+}
+.cw-guide-skip:active { scale: 0.95; }
+.cw-guide-skip[hidden] { display: none; }
+html[data-reduced-motion] .cw-muddle.is-invited::before, html[data-reduced-motion] .cw-invite span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cw-muddle.is-invited::before, .cw-invite span { animation: none; } }
 /* The house a Muddle is hiding in: its sign glows red-gold. */
 .cw-plate.is-chase, .cw-plate.is-chase.is-next { background: #A8341F; color: #FFF3E6; }
 .cw-plate.is-chase::after { background: #A8341F; }

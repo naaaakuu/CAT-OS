@@ -143,7 +143,7 @@ export async function renderLetterOpen(outlet, { storage, letter, first = false,
     setTimeout(() => {
       if (!root.isConnected) return;
       play('reveal', { pitch: rank });
-      if (rank >= 2) { buzz(rank === 3 ? [30, 40, 30, 40, 80] : [24, 40, 40]); confetti(root, { n: rank === 3 ? 70 : 34 }); }
+      if (rank >= 2) { buzz(rank === 3 ? [30, 40, 30, 40, 80] : [24, 40, 40], 'confirm'); confetti(root, { n: rank === 3 ? 70 : 34 }); }
     }, reduced() ? 0 : 340);
     cardsEl.querySelector('#next').addEventListener('click', () => (isLast ? finish() : show(i + 1)), { once: true });
     cardsEl.querySelector('#share').addEventListener('click', () => shareCard(c, cardsEl.querySelector('#share')));

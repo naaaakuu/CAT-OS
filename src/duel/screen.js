@@ -194,7 +194,7 @@ export async function renderDuel(outlet, { storage }) {
       stage.yank('me', power);
       // One thing speaks at a time: the winning pull is finish()'s to play, and praise follows the yank instead of landing on it.
       if (!s.over) play('yank', { pitch: Math.min(6, s.combo) });
-      buzz(s.combo >= 5 ? [18, 30, 18] : 16);
+      buzz(s.combo >= 5 ? [18, 30, 18] : 16, 'confirm');
       if (fromEl && label) {
         const r = fromEl.getBoundingClientRect(), to = stage.ropePointOnScreen();
         throwWord(fxLayer, label, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, to);
@@ -205,7 +205,7 @@ export async function renderDuel(outlet, { storage }) {
     } else {
       stage.yank('them', 1.1);
       if (!s.over) play('heave');
-      buzz([28, 40, 28]);
+      buzz([28, 40, 28], 'reject');
       if (!s.over) stage.say(say('gloat'));
     }
     if (s.over) { finish(); return true; }
@@ -330,7 +330,7 @@ export async function renderDuel(outlet, { storage }) {
             stage.popNumber(d);
             stage.yank(correct ? 'me' : 'them', correct ? 1.1 : 1);
             play(correct ? 'yank' : 'heave', { pitch: Math.min(6, s.combo) });
-            buzz(correct ? 16 : [28, 40, 28]);
+            buzz(correct ? 16 : [28, 40, 28], correct ? 'confirm' : 'reject');
             showStreak();
             setDuelHeat(Math.abs(s.rope) / ROPE_END);
             if (!correct) stage.say(say('gloat'));
@@ -343,7 +343,7 @@ export async function renderDuel(outlet, { storage }) {
           stage.yank(correct ? 'me' : 'them', 0.7);
           // The paragraph makes its own sound for the tap; the rope answers a beat later.
           play(correct ? 'yank' : 'heave', { pitch: index ?? 0, delay: 0.1 });
-          buzz(correct ? 14 : [20, 30, 20]);
+          buzz(correct ? 14 : [20, 30, 20], correct ? 'confirm' : 'reject');
           if (s.over) finish();
         },
         onDone: (o) => {
@@ -364,7 +364,7 @@ export async function renderDuel(outlet, { storage }) {
             stage.popNumber(Math.round(bigEffect(o.share ?? 0)));
             stage.yank(correct ? 'me' : 'them', 1.5);
             if (!s.over) play(correct ? 'combo' : 'heave', { pitch: 8, delay: 0.12 });
-            buzz(correct ? [20, 40, 40] : [40, 40, 40]);
+            buzz(correct ? [20, 40, 40] : [40, 40, 40], correct ? 'confirm' : 'reject');
             showStreak();
             if (!correct) { const label = trapName(o.trap) ?? ''; misses.push({ kind: type, head: label || (item.meta?.title ?? item.title ?? BIG_NAMES[type]), body: o.why || o.teach || '', trap: label, from: item.meta?.title ?? item.title ?? '' }); }
           }
@@ -401,7 +401,7 @@ export async function renderDuel(outlet, { storage }) {
     sheet.classList.add('is-done');
     stage.say(say(s.won ? 'lose' : 'win'), 2600);
     play(s.won ? 'bigyank' : 'heave');
-    buzz(s.won ? [30, 50, 60, 50, 90] : [60, 60, 120]);
+    buzz(s.won ? [30, 50, 60, 50, 90] : [60, 60, 120], s.won ? 'confirm' : 'reject');
     await saveDuel();
     await stage.ko(s.won);
     if (!alive && location.hash !== arrivedAt) return;

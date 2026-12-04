@@ -271,10 +271,10 @@ try {
   }
   ok(await ev(`document.querySelectorAll('.cw-scene .cw-house[data-ready]').length === 8`), 'the houses did not bake with reduced motion on');
 
-  // The first visit: one line from Toffee, and the button into today's house is ready at once.
+  // The first visit (3.27.0): Toffee's welcome points at tonight's Muddle in the square, and the button into today's house is ready at once.
   await ev(`(async () => { const s = await import('/src/core/storage/indexeddb-adapter.js'); const st = new s.IndexedDBAdapter(); await st.init(); await st.delete('settings', 'valley'); await st.put('settings', { id: 'motion', value: 'full' }); return 1; })()`);
   await browser.open(`${server.url}#/world`, 1500);
-  ok(await waitFor(`document.querySelector('.cw')?.classList.contains('is-pointing')`), 'a first visit should point at the button');
+  ok(await waitFor(`!!document.querySelector('.cw-muddle.is-invited') && !!document.querySelector('.cw-invite')`), 'a first visit should point at the Muddle');
   ok(await ev(`!!document.querySelector('.cw-play').dataset.home && getComputedStyle(document.querySelector('.cw-play')).pointerEvents !== 'none' && Number(getComputedStyle(document.querySelector('.cw-dock')).opacity) > 0.9`), 'the button is not ready on a first visit');
 
   // A wide screen: the card sits on the right, clear of the map's centre.

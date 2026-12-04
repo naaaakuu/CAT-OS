@@ -105,9 +105,9 @@ export function configureAudio({ enabled, volume } = {}) {
 
 function ensureGraph() {
   if (state.ctx) return true;
-  const AC = window.AudioContext ?? window.webkitAudioContext;
-  if (!AC) return false;
-  const ctx = new AC();
+  // The shared context (below): made in an idle moment, never inside this tap. Until then, no sound.
+  const ctx = requestAudioContext(() => unlockAudio());
+  if (!ctx) return false;
 
   const master = ctx.createGain();
   master.gain.value = state.volume;
@@ -481,3 +481,59 @@ export function audioReducedMotion() {
   return reduced();
 }
 
+/* ---------------- The one AudioContext (3.27.0) ----------------
+ * Shared by this file's taps and cues and by world/audio.js (the village song and ambience).
+ * Making an AudioContext is a synchronous call into the phone's audio system. On a Galaxy A23 it held the
+ * page for about 1.2 seconds, and there used to be two of them: one when the opening film ended (the frame
+ * froze between the film and the title) and one inside the player's first tap (the duel opened a second
+ * late). So the context is never made inside a tap or while the film plays: whoever wants sound asks, the
+ * context is made once in an idle moment after `deferAudioUntil`'s promise (shell/intro.js), and the askers
+ * are called back. Sounds asked for before then are skipped, never queued (they would burst out late). On
+ * the web a context made outside a gesture starts suspended; the next gesture resumes it.
+ */
+
+
+let sharedCtx = null;
+let gate = Promise.resolve();
+let asked = false;
+const waiting = new Set();
+
+/** The shared context, or null while it is not made yet. Never makes one. */
+export function audioContext() { return sharedCtx; }
+
+/** Hold the making of the context until `promise` settles (shell/intro.js: until the village is on screen). */
+export function deferAudioUntil(promise) {
+  if (sharedCtx || asked) return;
+  gate = Promise.resolve(promise).catch(() => {});
+}
+
+/**
+ * The context if it exists; otherwise null, and the context is made soon (idle time, after the gate),
+ * after which `then(sharedCtx)` is called. Safe to call on every gesture.
+ */
+export function requestAudioContext(then) {
+  if (sharedCtx) return sharedCtx;
+  if (then) waiting.add(then);
+  if (!asked) {
+    asked = true;
+    gate.then(() => idle(make));
+  }
+  return null;
+}
+
+function idle(fn) {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2500 });
+  else setTimeout(fn, 400);
+}
+
+function make() {
+  if (sharedCtx) return;
+  const AC = typeof window !== 'undefined' ? window.AudioContext ?? window.webkitAudioContext : null;
+  if (!AC) { waiting.clear(); return; }
+  const t0 = performance.now();
+  try { sharedCtx = new AC(); } catch { sharedCtx = null; }
+  try { window.__catosPerf?.mark('audio-context'); if (window.__catosPerf) window.__catosPerf.audioMs = Math.round(performance.now() - t0); } catch { /* no probe */ }
+  const now = [...waiting];
+  waiting.clear();
+  if (sharedCtx) for (const fn of now) { try { fn(sharedCtx); } catch { /* one listener never blocks the rest */ } }
+}

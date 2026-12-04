@@ -1,46 +1,92 @@
 /**
- * intro.js — the Android app's opening: the five-second Nakul Creations
- * video, played over a village that is already loading underneath. Always
- * skippable. It plays on every cold open of the app and never on the web
- * (index.html raises the curtain only where the Android shell is present;
- * localStorage 'catos:intro' = 'on' previews it in a browser, 'off' keeps it
- * away, which is what the gates do).
+ * intro.js: the Android app's opening, in one fixed order that never shows a half-built screen.
  *
- * The curtain must never trap a learner: a video that will not start, stalls
- * or errors ends the intro, and so does a learner who asks for less motion.
- * While it plays the village music and the first-visit hello wait
- * (whenIntroDone), so nothing talks over the video's own sound.
+ *   1. The five-second Nakul Creations film (app only, always skippable), started by index.html before any
+ *      module loads. Nothing heavy runs while it plays: on a Galaxy A23 the village being built underneath
+ *      dropped a third of its frames and froze it for over two seconds (3.27.0). The village waits for
+ *      `filmDone()` before it builds anything on the main thread.
+ *   2. The CAT OS title card. It is static markup in index.html (`#title`), complete from the first paint
+ *      and sitting under the film's curtain, so when the film ends it is already there, whole: never a word
+ *      without its title, never the cream "Loading" page. It stays while the village gets ready.
+ *   3. The village, revealed only once its first view is complete (`villageReady()` from home/village.js),
+ *      after a short minimum so the name is read, and never later than a failsafe.
+ *   4. Then sound (the shared AudioContext is made in an idle moment after the film, core/engagement/
+ *      audio.js), the first-visit welcome (`whenIntroDone`), and a few seconds later the ads SDK
+ *      (Bridge.settled), which runs in a WebView that shares the page's one thread.
+ *
+ * The curtain must never trap a learner: a film that will not start, stalls or errors goes straight to the
+ * title card; a learner who asks for less motion gets no film and a title card that does not move.
+ * 'catos:intro' = 'on' / 'off' and 'catos:title' = 'on' / 'off' override (the gates turn both off).
  */
 
 import { feedbackPrefs } from '../core/engagement/feedback.js';
 import { hushWorld } from '../world/audio.js';
+import { deferAudioUntil } from '../core/engagement/audio.js';
 
 const VIDEO = './assets/intro/nakul-creations-portrait.mp4'; // vertical only; a screen of another shape letterboxes it (intro.css)
-const START_BY_MS = 4000;  // not playing by now: something is wrong, carry on
-const LONGEST_MS = 9000;   // five seconds of video; anything past this is a stall
+const START_BY_MS = 4000;  // not playing by now: something is wrong, go to the title
+const LONGEST_MS = 9000;   // five seconds of film; anything past this is a stall
 const LEAVE_MS = 350;      // the curtain's fade, and the sound's
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; // a transparent pixel, the video's poster
+const TITLE_MIN_MS = 1100;  // the name is on screen at least this long once the film has gone
+const TITLE_MAX_MS = 9000;  // and never longer than this after the film, ready or not (the village still finishes)
+const TITLE_OUT_MS = 480;   // its fade
+const SETTLE_MS = 3500;     // after the village shows: the ads SDK may start (Bridge.settled)
 
-let finished = Promise.resolve();
+const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+const film = deferred();      // the film is over (or there was none)
+const revealed = deferred();  // the title card has gone: the village is the screen
+let ready = false, titleUp = false, liftTimer = 0, settled = false;
 
-/** Resolves once the intro is over (at once when there is none). */
-export function whenIntroDone() { return finished; }
+/** Resolves once the film is over (at once when there is none). The village builds after this. */
+export function filmDone() { return film.promise; }
 
-/**
- * The title card. Redrawn in 3.24.0 (owner, 2026-11-30: the gold wreath,
- * embers, blur and light sweep looked machine-made): the name set quietly in
- * the storybook serif on warm dark, a short gilt rule under it, one line, and
- * a plain fade. Nothing flies, glows or sparkles. It follows the opening video
- * in the app, and opens an installed web app on its own. A tap ends it; less
- * motion skips it; 'catos:title' = 'off' keeps it away, 'on' shows it in any
- * browser.
- */
-const TITLE_MS = 2100;  // on screen, before it starts to leave
-const TITLE_OUT = 520;  // its fade
+/** Resolves once the opening (film and title card) is over and the village is the screen. */
+export function whenIntroDone() { return revealed.promise; }
+
+/** The village's first view is complete: the title card may go (after its minimum). Safe to call more than once. */
+export function villageReady() {
+  if (ready) return;
+  ready = true;
+  try { window.__catosPerf?.mark('village-ready'); } catch { /* no probe */ }
+  if (!titleUp) { film.promise.then(reveal); return; }
+  film.promise.then(() => setTimeout(liftTitle, Math.max(0, filmEndedAt + TITLE_MIN_MS - performance.now())));
+}
+
+let filmEndedAt = 0;
+function endFilm() {
+  if (filmEndedAt) return;
+  filmEndedAt = performance.now();
+  film.resolve();
+  if (!titleUp) return;
+  // A screen that is not the village (a notification opened the letters) has nothing to wait for.
+  if (!/^#\/(world)?(\?|$)/.test(location.hash || '#/world')) setTimeout(liftTitle, TITLE_MIN_MS);
+  liftTimer = setTimeout(liftTitle, TITLE_MAX_MS);
+}
+
+function liftTitle() {
+  if (!titleUp) return;
+  titleUp = false;
+  clearTimeout(liftTimer);
+  const root = document.documentElement, el = document.getElementById('title');
+  const done = () => { root.removeAttribute('data-title'); el?.classList.remove('is-leaving'); el?.setAttribute('hidden', ''); reveal(); };
+  if (!el || root.hasAttribute('data-reduced-motion')) { done(); return; }
+  el.classList.add('is-leaving');
+  setTimeout(done, TITLE_OUT_MS);
+}
+
+function reveal() {
+  revealed.resolve();
+  hushWorld(false);
+  try { window.__catosPerf?.mark('revealed'); } catch { /* no probe */ }
+  if (settled) return;
+  settled = true;
+  // The ads SDK's hidden WebView shares this page's thread: it starts once the village has settled (Ads.java).
+  setTimeout(() => { try { window.CatOSAndroid?.settled?.(); } catch { /* an older app */ } }, SETTLE_MS);
+}
 
 function titleWanted() {
   const root = document.documentElement;
-  if (root.hasAttribute('data-reduced-motion')) return false;
   let pref = null;
   try { pref = localStorage.getItem('catos:title'); } catch { /* no storage */ }
   if (pref === 'off') return false;
@@ -50,50 +96,38 @@ function titleWanted() {
   return root.hasAttribute('data-intro') || standalone;
 }
 
-/** Show the title card; resolves once it has gone. */
-export function showTitle() {
-  return new Promise((resolve) => {
-    const el = document.createElement('div');
-    el.className = 'title-card';
-    el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', 'CAT OS');
-    el.innerHTML = '<div class="title-card__lockup"><h1 class="title-card__word">CAT OS</h1><i class="title-card__rule" aria-hidden="true"></i><p class="title-card__tag">A village of words</p></div>';
-    document.body.appendChild(el);
-    let done = false;
-    const end = () => {
-      if (done) return;
-      done = true;
-      el.classList.add('is-leaving');
-      setTimeout(() => { el.remove(); resolve(); }, TITLE_OUT);
-    };
-    el.addEventListener('pointerdown', end);
-    setTimeout(end, TITLE_MS);
-  });
-}
-
-/** Raise the intro if index.html asked for it. Call once, after the motion preference is applied. */
+/** Raise the opening if index.html asked for it. Call once, after the motion and sound preferences are applied. */
 export function beginIntro() {
   const root = document.documentElement;
   const curtain = document.getElementById('intro');
-  const title = titleWanted();
+  titleUp = titleWanted() && !!document.getElementById('title');
+  if (titleUp) {
+    root.setAttribute('data-title', '');
+    document.getElementById('title').removeAttribute('hidden');
+    // The sound waits for the film, then for an idle moment (making an AudioContext holds the page).
+    deferAudioUntil(film.promise);
+    hushWorld(true);
+  } else {
+    root.removeAttribute('data-title');
+    document.getElementById('title')?.setAttribute('hidden', '');
+    deferAudioUntil(revealed.promise);
+  }
   // index.html may already have started the video (so a slow phone shows it at once): adopt it.
   const early = curtain?.querySelector('video.intro__video') ?? null;
   const p = feedbackPrefs();
   const level = p.music ? p.musicVolume : 0;
   // The next cold open starts the video before this module loads, at this volume (the setting itself lives in IndexedDB).
   try { localStorage.setItem('catos:intro-sound', String(Math.min(1, Math.max(0, level)))); } catch { /* no storage */ }
-  const drop = () => { if (early) { early.pause(); early.removeAttribute('src'); early.load(); early.remove(); } };
-  if (!root.hasAttribute('data-intro') || !curtain) { drop(); if (title) finished = showTitle(); return; }
-  // data-reduced-motion is the resolved answer (prefs.js): a learner who asked for less motion gets none.
-  if (root.hasAttribute('data-reduced-motion')) { drop(); root.removeAttribute('data-intro'); return; }
+  const release = (v) => { if (!v) return; const t0 = performance.now(); try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* gone */ } v.remove(); try { if (window.__catosPerf) window.__catosPerf.filmReleaseMs = Math.round(performance.now() - t0); } catch { /* no probe */ } };
+  if (!root.hasAttribute('data-intro') || !curtain) { release(early); root.removeAttribute('data-intro'); endFilm(); return; }
+  // data-reduced-motion is the resolved answer (prefs.js): a learner who asked for less motion gets no film.
+  if (root.hasAttribute('data-reduced-motion')) { release(early); root.removeAttribute('data-intro'); endFilm(); return; }
 
-  let resolve;
-  finished = new Promise((r) => { resolve = r; });
   let over = false;
   // Hidden from screen readers while the curtain is up (not `inert`: online-gate.js owns that on #shell).
-  const behind = [...document.body.children].filter((el) => el !== curtain && !el.matches('script, noscript, template') && !el.hasAttribute('aria-hidden'));
+  const behind = [...document.body.children].filter((el) => el !== curtain && el.id !== 'title' && !el.matches('script, noscript, template') && !el.hasAttribute('aria-hidden'));
   for (const el of behind) el.setAttribute('aria-hidden', 'true');
-  hushWorld(true);
+  if (!titleUp) hushWorld(true);
 
   const video = early ?? document.createElement('video');
   if (!early) {
@@ -121,20 +155,18 @@ export function beginIntro() {
     if (over) return;
     over = true;
     for (const t of timers) clearTimeout(t);
+    // The title card is already whole under the curtain: the curtain fades off it (the compositor's work, not the page's).
     curtain.classList.add('is-leaving');
     const fade = setInterval(() => { video.volume = Math.max(0, video.volume - video.volume * 0.35 - 0.001); }, 40);
     setTimeout(() => {
       clearInterval(fade);
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
+      release(video);
       curtain.replaceChildren();
       curtain.classList.remove('is-leaving');
       root.removeAttribute('data-intro');
       for (const el of behind) el.removeAttribute('aria-hidden');
-      hushWorld(false);
-      // The title card follows the video; the village waits for both.
-      if (title) showTitle().then(resolve); else resolve();
+      endFilm();
+      if (!titleUp) reveal();
     }, LEAVE_MS);
   };
 

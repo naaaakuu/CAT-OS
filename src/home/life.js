@@ -101,8 +101,9 @@ const PROPS = {
  *   view()  the part of the painting on screen: { x, y, w, h, s } (painting px, and the camera's scale)
  *   houses  src/home/houses.js createHouseLife(), or null
  *   memory  { get, set } on this device's small store: which lines each friend has already said, so none comes round again early
+ *   startAt { [friend id]: node id } friends who begin away from home
  */
-export function createLife(root, { pets: petsState, atmo, reduced, lite = false, view = null, houses = null, memory = null, images = null }) {
+export function createLife(root, { pets: petsState, atmo, reduced, lite = false, view = null, houses = null, memory = null, images = null, startAt = null }) {
   const map = root.querySelector('.cw-map');
   const canvas = root.querySelector('.cw-life');
   const g = canvas.getContext('2d');
@@ -122,13 +123,15 @@ export function createLife(root, { pets: petsState, atmo, reduced, lite = false,
     const el = root.querySelector(`.pet[data-pet="${p.id}"]`);
     const top = root.querySelector(`.pet-top[data-pet="${p.id}"]`);
     const home = HOMES[p.id].node;
-    const n = NODES[home];
+    // startAt: a friend who begins somewhere other than home (the first visit: Toffee waits in the square by the Muddle).
+    const at = NODES[startAt?.[p.id]] ? startAt[p.id] : home;
+    const n = NODES[at];
     const stage = pets.pets.find((x) => x.id === p.id)?.stage ?? 0;
     return {
       id: p.id, el, body: el.querySelector('.pet-body'), sprite: el.querySelector('.pet-sprite'),
       top, bubble: top.querySelector('.pet-bubble'), markEl: top.querySelector('.pet-mark'), shadow: el.querySelector('.pet-shadow'),
       gait: GAIT[p.id], size: petSize(p.id, stage), stage, rush: false, partyUntil: 0,
-      x: n.x, y: n.y, node: home, home, path: [], state: 'idle', until: 400 + i * 700,
+      x: n.x, y: n.y, node: at, home, path: [], state: 'idle', until: 400 + i * 700,
       next: null, facing: i % 2 ? -1 : 1, hop: 0, frame: 0, blinkAt: rand(800, 4000), blinkUntil: 0,
       talkUntil: 0, sayUntil: 0, happyUntil: 0, reactUntil: 0, partner: null, target: null,
       word: 'happy', lastPos: '', lastBody: '', lastShadow: '', lastZ: -1, lastState: '', lastFeet: '', marked: false, chore: null, emitAt: 0, walked: 0,

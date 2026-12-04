@@ -4,6 +4,18 @@
 > Versions here are app releases; they map onto the capability milestones in
 > `PROJECT_ROADMAP.md` (0.x releases build toward Roadmap V1.0).
 
+## 3.27.0: An opening that never stalls, and a first minute that leads somewhere (2026-12-04)
+
+Measured on the owner's Galaxy A23 (Android 14, WebView 157) before any change: the five-second film stuttered and froze for up to 2.6 s, a cream page sat between film and village, the village was complete only 28 to 38 s after launch, and the main thread was blocked 7 to 15 s in long tasks. Causes, each seen in a trace: AdMob's hidden ad WebView preloading on the page's one renderer thread; two AudioContexts made synchronously (1.2 s each, one at the film's end, one inside the first tap); every house sheet decoded again on the main thread when drawn into a CPU canvas; 3 s of house baking on the main thread; and the village built during the film. After (2 GB emulator, same bench, against the same 3.26.0 build there): longest film gap 133 to 351 ms (was 1.75 to 3.95 s), long tasks 0.5 to 1.1 s (was 1.0 to 2.4 s), village complete 10.8 to 12.7 s (was 12.0 to 14.0 s), tap to duel 1.4 to 1.9 s (was 1.6 to 3.3 s), back from a duel with every house baked 0.9 to 1.4 s (was 1.8 to 5.9 s). Numbers on the phone itself after the change are still to be taken.
+
+- The opening runs in one order (`shell/intro.js`): film, then the CAT OS title card (static markup in `index.html`, whole under the curtain from the first paint, never a half-built screen or the cream page), then the village once its first view is complete (`villageReady`). The village is not built while the film plays. A film that fails goes to the title card.
+- Ads start 3.5 s after the village shows (`CatOSAndroid.settled`) or 60 s after launch, never during the opening (`Ads.java`).
+- One shared AudioContext, made in an idle moment after the film (`core/engagement/audio.js requestAudioContext`); never inside a tap.
+- Pictures for CPU canvases are decoded off the main thread (`createImageBitmap`), house bodies are baked in a Worker (`home/bake-worker.js`).
+- First visit: the camera opens on the square, Toffee says three short lines beside tonight's Muddle, which is ringed with "Tap {name}" under it; Skip ends the lines, the Muddle can be tapped throughout, reduced motion stills the ring.
+- Pressed states on the Muddle, chips and round buttons; haptics through `View.performHapticFeedback` (`CatOSAndroid.haptic`: confirm, reject, tap), under the Haptics setting and the phone's own.
+- Debug builds install beside the Play app (`com.nakulcreations.catos.dev`, "CAT OS dev"). `tools/bench-device.mjs` measures launch, film, title, complete village, pan, tap, return and village-duel loops on a phone or emulator; baselines in `tools/bench-baseline.json`. `check-app-shell` covers the opening's order, the ads' timing, a failed film, reduced motion and the first-visit welcome.
+
 ## 3.26.0: A village every phone can run (2026-12-04)
 
 On ordinary Android phones (owner, first installs from Play) the opening video showed a grey play button like an ad loading, the village kept vanishing and redrawing, and the houses took twenty seconds to appear. Measured on a 2 GB emulator with a software GPU, fresh install: houses fully drawn at 7.4 s from 12.6-16 s, the village on screen at 12.5 s from 16-19 s, the steady village 9 fps from 4.8-7.

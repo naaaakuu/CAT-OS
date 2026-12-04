@@ -12,8 +12,15 @@ import { feedbackPrefs } from '../core/engagement/feedback.js';
 
 export const reduced = () => { try { return motionReduced(); } catch { return false; } };
 
-export function buzz(pattern) {
-  try { if (feedbackPrefs?.().haptics !== false) navigator.vibrate?.(pattern); } catch { /* unsupported */ }
+/** A buzz in the hand. `kind` is what it means: 'confirm' (a right answer, a win), 'reject' (a miss, a loss) or
+    'tap'. In the app it is the system's own haptic (Bridge.haptic), which follows the phone's touch-feedback
+    setting (navigator.vibrate did nothing there: the app has no VIBRATE permission). The Haptics setting rules both. */
+export function buzz(pattern, kind = 'tap') {
+  try {
+    if (feedbackPrefs?.().haptics === false) return;
+    const app = window.CatOSAndroid;
+    if (app?.haptic) app.haptic(kind); else navigator.vibrate?.(pattern);
+  } catch { /* unsupported */ }
 }
 
 function spawn(host, cls, css, life) {
