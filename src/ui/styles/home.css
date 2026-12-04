@@ -49,7 +49,10 @@
 .cw-viewport::before { content: ""; position: absolute; inset: -30px; background: #34483c url('../../../assets/art/village/terrain-base.webp') center / cover; filter: blur(22px) brightness(0.48) saturate(0.7); pointer-events: none; }
 .cw-viewport:focus-visible { box-shadow: inset 0 0 0 3px var(--honey); }
 .cw-viewport.is-dragging { cursor: grabbing; }
-.cw-map { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; contain: layout style; }
+/* No will-change here: Chrome rasters a will-change: transform layer at no less than its own size, and the valley is shown at
+   about half that, so a phone drew four times the tiles and ran out of tile memory (map patches went blank, 3.27.1).
+   Its translate3d still gives it a layer; village.js adds will-change only while the camera is close (the door). */
+.cw-map { position: absolute; left: 0; top: 0; transform-origin: 0 0; contain: layout style; }
 .cw-art, .cw-art-lit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
 /* The valley's pieces (src/home/scenery.js). .cw-scene makes no stacking context of its own: its houses (z-index = ground y) and
    oaks (z-index = root y) sort with the friends (z-index = foot y). Each house is cut at its ground line; its parts canvas sits just in front. */
@@ -70,7 +73,9 @@ html[data-reduced-motion] .cw-tree__canopy { animation: none; }
 /* Every CSS filter on a moving friend is redone every frame: a light phone draws them plain. */
 .cw[data-lite] .pet:not(:focus-visible) .pet-sprite, .cw[data-lite] .prop, .cw[data-lite] .gear > i { filter: none; transition: none; }
 /* The leaves at the screen's corners: nearer than the valley, drifting a little against the camera (village.js apply). */
-.cw-foliage { position: absolute; inset: -16px; pointer-events: none; z-index: 1; --fs: 0.42; transition: filter 2s; }
+/* will-change: the leaves drift a little against each pan (village.js apply). Without it a translate3d of (x, 0, 0) gives the
+   leaves no layer of their own on Android WebView, and the whole screen-sized frame of them was painted again every frame (3.27.1). */
+.cw-foliage { position: absolute; inset: -16px; pointer-events: none; z-index: 1; --fs: 0.42; transition: filter 2s; will-change: transform; }
 .cw-foliage i { position: absolute; width: calc(var(--w) * var(--fs) * 1px); height: calc(var(--h) * var(--fs) * 1px); background-repeat: no-repeat; background-size: calc(768px * var(--fs)) calc(1024px * var(--fs)); background-position: calc(var(--x) * var(--fs) * -1) calc(var(--y) * var(--fs) * -1); }
 .cw-foliage__tl { left: 0; top: 0; } .cw-foliage__tr { right: 0; top: 0; } .cw-foliage__bl { left: 0; bottom: 0; } .cw-foliage__br { right: 0; bottom: 0; }
 .cw[data-hour="dusk"] .cw-foliage { filter: brightness(0.8) sepia(0.2); }

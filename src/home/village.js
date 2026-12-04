@@ -67,6 +67,12 @@ export function liteVillage() {
   return (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4);
 }
 
+/** life.js saw this phone struggle earlier in this session and dropped the decorative motion (home.css .cw[data-lite]).
+ *  A village built again (back from a duel or a room) starts without it, instead of spending its first seconds over the
+ *  tile budget until the frame clock notices again: measured on a phone, 3.27.1, the sun's sweep and the layers it pulls
+ *  up took the rebuilt valley to 98 MB of tiles (soft limit 94) and parts of the map went blank. */
+const struggled = () => { try { return sessionStorage.getItem('catos:lite-seen') === '1'; } catch { return false; } };
+
 export async function renderVillageHome(outlet, ctx) {
   const { storage } = ctx;
   const arrivedAt = location.hash;
@@ -106,7 +112,7 @@ export async function renderVillageHome(outlet, ctx) {
   const firstVisit = !valley.awakened_at;
 
   outlet.innerHTML = `
-    <section class="cw" data-hour="${atmo.hour}" data-weather="${atmo.weather}" data-season="${atmo.season}"${lite ? ' data-lite' : ''} aria-label="Your village">
+    <section class="cw" data-hour="${atmo.hour}" data-weather="${atmo.weather}" data-season="${atmo.season}"${lite || struggled() ? ' data-lite' : ''} aria-label="Your village">
       <h1 class="sr-only">${escapeHTML(name)}: your village</h1>
       <p class="sr-only" aria-live="polite" data-said></p>
       <div class="cw-viewport" tabindex="0" role="group" aria-label="The village. Drag or use the arrow keys to look around; Tab to visit a friend or a building.">
@@ -161,6 +167,7 @@ export async function renderVillageHome(outlet, ctx) {
   /* ---------------- The camera ---------------- */
   const cam = { x: NODES.lib.x + 120, y: MAP.h / 2 };
   let vw = 1, vh = 1, s = 1, base = 1, zoom = 1, tween = null, onCamera = () => {};
+  let mapClose = false; // will-change on the map while the camera is closer than the full height (apply)
   let entering = false; // walking into a house (enterRoom): the camera is pushing in and nothing else may move it
   const scale = () => s;
   /* Closer than the full height only while walking into a house (enterRoom) or coming back out of one. */
@@ -203,6 +210,10 @@ export async function renderVillageHome(outlet, ctx) {
     cam.y = hh * 2 >= MAP.h - 0.5 ? MAP.h / 2 : clamp(cam.y, hh, MAP.h - hh);
     map.style.transform = `translate3d(${(vw / 2 - cam.x * s).toFixed(2)}px,${(vh / 2 - cam.y * s).toFixed(2)}px,0) scale(${s.toFixed(4)})`;
     map.style.setProperty('--inv', (1 / s).toFixed(4));
+    // Close in (the door): will-change keeps the zoom from re-rastering each frame. At the full height it goes, so the valley
+    // is rastered at the size it is shown, not twice it (home.css .cw-map).
+    const close = zoom > 1.001;
+    if (close !== mapClose) { mapClose = close; map.style.willChange = close ? 'transform' : ''; }
     // the leaves at the screen's corners are nearer than the valley: they drift a little the other way
     foliage.style.transform = `translate3d(${clamp(-(cam.x - MAP.w / 2) * s * 0.03, -14, 14).toFixed(1)}px,0,0)`;
     onCamera();

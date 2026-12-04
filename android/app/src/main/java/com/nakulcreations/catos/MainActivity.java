@@ -60,11 +60,13 @@ public class MainActivity extends ComponentActivity {
     private String saveId, saveText;
     private ActivityResultLauncher<String> openFile, saveFile, askNotify;
     private String notifyId;
+    private Updates updates;
 
     @Override
     protected void onCreate(Bundle state) {
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
         super.onCreate(state);
+        updates = new Updates(this);
 
         // The page sits inside the system bars; the bars show the icon's green.
         FrameLayout root = new FrameLayout(this);
@@ -111,8 +113,8 @@ public class MainActivity extends ComponentActivity {
             @Override public void onLost(Network n) { pushNet(); }
         });
 
-        // Debug builds only: lets a gate drive the real WebView over adb.
-        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
+        // Debug and bench (.dev) builds only: lets a gate or a phone bench read the real WebView over adb.
+        if (BuildConfig.DEBUG || BuildConfig.BENCH) WebView.setWebContentsDebuggingEnabled(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         // The opening video (shell/intro.js) plays with its sound before any tap.
@@ -257,6 +259,7 @@ public class MainActivity extends ComponentActivity {
         web.onResume();
         pushNet();
         billing.refresh(pro -> { });
+        updates.check();
     }
 
     @Override

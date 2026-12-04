@@ -30,14 +30,17 @@ android {
         applicationId 'com.nakulcreations.catos'
         minSdk 24
         targetSdk 36
-        versionCode 32700
-        versionName '3.27.0'
+        versionCode 32701
+        versionName '3.27.1'
         buildConfigField 'String', 'ADMOB_APP_ID', '"ca-app-pub-2797167472636000~2881643697"'
+        buildConfigField 'boolean', 'BENCH', 'false'
         manifestPlaceholders = [admobAppId: 'ca-app-pub-2797167472636000~2881643697']
     }
 
     sourceSets {
         main.assets.srcDirs += webOut.get().asFile
+        bench.manifest.srcFile 'src/debug/AndroidManifest.xml'
+        bench.res.srcDirs = ['src/debug/res']
     }
 
     signingConfigs {
@@ -67,6 +70,18 @@ android {
             buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-2797167472636000/9244795501"'
             if (ksFile.exists()) signingConfig signingConfigs.release
         }
+        // Timings on a real phone (tools/bench-device.mjs): the release build (R8, not debuggable) installed as the
+        // .dev app, signed with the debug key, with Google's test ad unit and Analytics off. Its WebView can be read
+        // by devtools once a run is over (nothing is attached while it runs). Never uploaded.
+        bench {
+            initWith release
+            applicationIdSuffix '.dev'
+            versionNameSuffix '-bench'
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+            buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
+            buildConfigField 'boolean', 'BENCH', 'true'
+        }
     }
 
     buildFeatures { buildConfig true }
@@ -91,6 +106,8 @@ dependencies {
     // Google's consent form for the EEA, UK and Switzerland (Ads.java).
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     implementation 'com.android.billingclient:billing:8.3.0'
+    // A newer version on Google Play is installed before the app is used (Updates.java).
+    implementation 'com.google.android.play:app-update:2.1.0'
     // Google Analytics, and Sign in with Google with a cloud save (Cloud.java).
     implementation platform('com.google.firebase:firebase-bom:35.0.0')
     implementation 'com.google.firebase:firebase-analytics'

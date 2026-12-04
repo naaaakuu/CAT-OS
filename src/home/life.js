@@ -839,7 +839,7 @@ export function createLife(root, { pets: petsState, atmo, reduced, lite = false,
       // Three slow windows in a row (and not while the village is still setting up): drop to 30.
       slowWindows = mean > 23 && now > 4000 ? slowWindows + 1 : 0;
       // A device that cannot keep 60 also drops the decorative CSS motion (home.css .cw[data-lite]) for this visit.
-      if (slowWindows >= 3) { step = 1000 / 30; slowWindows = 0; mode30At = now; root.setAttribute('data-lite', ''); }
+      if (slowWindows >= 3) { step = 1000 / 30; slowWindows = 0; mode30At = now; root.setAttribute('data-lite', ''); try { sessionStorage.setItem('catos:lite-seen', '1'); } catch { /* private mode */ } }
     } else if (!lite && now - mode30At > retry) {
       // Try 60 again after a while (longer each time); if it struggles it comes back down.
       step = 1000 / 60; mode30At = now; retry = Math.min(retry * 2, 320000);

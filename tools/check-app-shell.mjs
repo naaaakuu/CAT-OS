@@ -269,8 +269,18 @@ try {
   check(await b.evaluate(`![...document.querySelectorAll('.cw-says, .cw-invite')].some((el) => /\u2014/.test(el.textContent))`), 'first visit: no em dash in what Toffee says');
   await b.evaluate(`document.querySelector('.cw-guide-skip').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.querySelector('.cw-guide-skip').click(); 1`);
   check(await until(`!!document.querySelector('.cw-guide-skip[hidden]')`, 2000), 'first visit: Skip ends the welcome');
+  // 3.27.1, measured on a phone: a will-change: transform valley is rastered at its own size (twice what is shown per side), the
+  // tile memory ran out and patches of the map went blank; leaves without a layer were painted again every frame of a pan.
+  check(await b.evaluate(`getComputedStyle(document.querySelector('.cw-map')).willChange === 'auto'`), 'village: at the full height the valley has no will-change (it is rastered at the size it is shown)');
+  check(await b.evaluate(`getComputedStyle(document.querySelector('.cw-foliage')).willChange === 'transform'`), 'village: the corner leaves keep a layer of their own (a pan does not repaint them)');
   await b.evaluate(`document.querySelector('.cw-muddle').click(); 1`);
   check(await until(`location.hash.startsWith('#/duel') && !!document.querySelector('.dl-quit')`, 6000), 'first visit: tapping the Muddle opens the first duel');
+  // A phone life.js saw struggling this session: the village built again after the duel starts light (no sun sweep pulling
+  // the valley over its tile budget while the frame clock finds out again, 3.27.1).
+  await b.evaluate(`sessionStorage.setItem('catos:lite-seen', '1'); 1`);
+  await go('#/world');
+  check(await until(`!!document.querySelector('.cw[data-lite]')`, 8000), 'village: back from a duel on a phone that struggled this session, it starts light');
+  await b.evaluate(`sessionStorage.removeItem('catos:lite-seen'); 1`);
 } catch (err) {
   problems.push(String(err?.stack || err));
   console.error(err);
